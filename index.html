@@ -3,168 +3,1044 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Racing HUD + Lap Replay — Pure CSS (No JS)</title>
+  <title>Racing HUD — 5 Cars + PIT + Flags (No JS)</title>
   <link rel="stylesheet" href="styles.css" />
+
+  <!-- Tiny helpers kept -->
+  <style>
+    /* SHOW the right lap group (counter visibility) */
+    .lap .lapgroup, .lap .lap-static { display:none }
+    html:has(#flag-green:checked):has(#spd-slow:checked)  .lap .g-slow{display:inline}
+    html:has(#flag-green:checked):has(#spd-norm:checked)  .lap .g-norm{display:inline}
+    html:has(#flag-green:checked):has(#spd-fast:checked)  .lap .g-fast{display:inline}
+    html:has(#flag-yellow:checked):has(#spd-slow:checked) .lap .y-slow{display:inline}
+    html:has(#flag-yellow:checked):has(#spd-norm:checked) .lap .y-norm{display:inline}
+    html:has(#flag-yellow:checked):has(#spd-fast:checked) .lap .y-fast{display:inline}
+    html:has(#flag-red:checked) .lap .lap-static{display:inline}
+
+    /* Small per-car lap timer (SS) — NOW WHITE */
+    .lt{ width:34px; height:16px; }
+    .lt text{ font:700 12px/1.1 system-ui,-apple-system,Segoe UI,Roboto,Arial; fill:#fff } /* <- white */
+    .laptimes{display:grid;gap:6px}
+    .laptimes .row{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;border:1px solid var(--line);background:#0b1322;border-radius:8px;padding:6px 8px}
+    .laptimes .name{font-weight:800;opacity:.8}
+    .laptimes .val{display:flex;gap:8px;align-items:center;font-weight:900}
+    .laptimes .hint{color:#9fb1c7;font-size:12px}
+  </style>
+
+  <!-- ✨ Patch pack: compact Race tab + WHITE lap/timer + proper RED stop (freeze look) + PIT popup -->
+  <style>
+    /* =========================
+       RACE TAB SIZE — SNUG HEIGHT
+       ========================= */
+    :root { --topbar-h: 64px; --race-pad: 12px; }
+    .panel.race { padding-block: var(--race-pad); }
+    .panel.race .layout{
+      display:grid;
+      grid-template-columns:minmax(0,1fr) 320px;
+      gap:12px;
+      align-items:start;
+      max-height:calc(100vh - var(--topbar-h) - var(--race-pad)*2);
+      overflow:hidden;
+    }
+    .panel.race .scene{
+      position:relative;
+      aspect-ratio:16 / 9;
+      width:100%;
+      min-height:0;
+      display:grid;
+      place-items:center;
+      overflow:hidden;
+    }
+    .panel.race .scene .svg{ width:100%; height:100%; }
+    .panel.race .side{ min-height:0; overflow:auto; }
+    .panel.race .card{ padding:10px 12px; }
+
+    @media (max-width: 900px){
+      :root{ --topbar-h:56px; }
+      .panel.race .layout{ grid-template-columns:1fr; max-height:none; }
+      .panel.race .scene{ aspect-ratio:16/10; }
+    }
+
+    /* =========================
+       LAP/TIMER = WHITE (chips & classic)
+       ========================= */
+    /* HUD chips text color */
+    .time-chip, .lap-chip{ color:#fff }                /* <- white labels/fallbacks */
+    /* SVG text inside chips */
+    .chip-timer text{ fill:#fff !important }           /* <- white timer digits */
+    .chip-lap text, .lap text { fill:#fff !important } /* <- white lap digits (HUD + classic counter) */
+
+    /* =========================
+       TIMER + LAP CHIPS (no JS)
+       ========================= */
+    .time-chip, .lap-chip{
+      display:inline-flex; gap:8px; align-items:center;
+      padding:6px 10px; border-radius:10px;
+      border:1px solid #253149;
+      background: linear-gradient(180deg, #0e1626f0, #0a1220f0);
+      box-shadow: 0 6px 24px rgba(0,0,0,.35);
+      font-weight:900;
+    }
+    .chip-svg{ height:16px; width:auto; display:inline-block }
+    .chip-fallback{ display:none } /* used only on RED */
+
+    /* Show the correct lap set based on speed+flag; hide the rest */
+    .chip-lap .lapset{ display:none }
+    html:has(#flag-green:checked):has(#spd-slow:checked)  .chip-lap .g-slow{ display:inline }
+    html:has(#flag-green:checked):has(#spd-norm:checked)  .chip-lap .g-norm{ display:inline }
+    html:has(#flag-green:checked):has(#spd-fast:checked)  .chip-lap .g-fast{ display:inline }
+    html:has(#flag-yellow:checked):has(#spd-slow:checked) .chip-lap .y-slow{ display:inline }
+    html:has(#flag-yellow:checked):has(#spd-norm:checked) .chip-lap .y-norm{ display:inline }
+    html:has(#flag-yellow:checked):has(#spd-fast:checked) .chip-lap .y-fast{ display:inline }
+
+    /* =========================
+       RED FLAG = STOP (keep cars visible)
+       ========================= */
+    .flag-overlay{ position:absolute; inset:0; display:none; pointer-events:none; }
+    html:has(#flag-red:checked) .flag-overlay{
+      display:block; opacity:.65;
+      background:linear-gradient(0deg, rgba(150,0,0,.55), rgba(200,0,0,.35));
+    }
+
+    /* Hide only moving sets on RED */
+    html:has(#flag-red:checked) .wrap .car.main,
+    html:has(#flag-red:checked) .wrap .car.yel { display:none !important; }
+
+    /* Show static "parked" red-pack (per terrain) */
+    .wrap .redpack{ display:none }
+    html:has(#flag-red:checked) .wrap .redpack{ display:block }
+
+    /* Don’t draw pit-approach animation on RED */
+    html:has(#flag-red:checked) .pit-approach{ display:none !important; }
+
+    /* Speedometer state while RED */
+    html:has(#flag-red:checked) .needle.g,
+    html:has(#flag-red:checked) .needle.y{ display:none !important; }
+    html:has(#flag-red:checked) .needle.n-red{ display:block !important; }
+    html:has(#flag-red:checked) .mph-val::before{ content:"—"; }
+
+    /* Freeze chips visually (hide animated SVG, show static text) on RED */
+    html:has(#flag-red:checked) .chip-svg{ display:none }
+    html:has(#flag-red:checked) .chip-fallback{ display:inline }
+
+    /* Dim live lists while red */
+    html:has(#flag-red:checked) .laptimes{ opacity:.45; filter:grayscale(1) }
+
+    /* =========================
+       PIT MODAL (comes back)
+       ========================= */
+    .pit-modal{
+      position:fixed; inset:0; display:none; z-index:50;
+      align-items:center; justify-content:center;
+      background:linear-gradient(180deg, rgba(3,8,20,.75), rgba(3,8,20,.85));
+      backdrop-filter: blur(6px);
+    }
+    html:has(#pit:checked) .pit-modal{ display:flex; }
+
+    .pit-card{
+      width:min(520px,90vw);
+      border-radius:16px;
+      background:#0b1221;
+      border:1px solid #203049;
+      box-shadow: 0 30px 80px rgba(0,0,0,.45);
+      padding:20px;
+      color:#eaf2ff;
+    }
+    .pit-card .hd{
+      display:flex; align-items:center; justify-content:space-between; gap:16px;
+      margin-bottom:12px;
+    }
+    .pit-title{ font:800 22px/1.2 system-ui,-apple-system,Segoe UI,Roboto,Arial }
+    .pit-sub{ opacity:.7; font-size:13px }
+    .pit-rows{ display:grid; gap:12px; }
+    .pit-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-radius:12px; background:#0e172a; border:1px solid #21324d }
+    .pit-actions{ display:flex; gap:10px; justify-content:flex-end; margin-top:10px }
+    .btn-ghost, .btn-solid{ padding:10px 14px; border-radius:10px; font-weight:800; cursor:pointer; }
+    .btn-ghost{ background:#0e1626; border:1px solid #203049; color:#9ec3ff }
+    .btn-solid{ background:#14532d; border:1px solid #1f6b3f; color:#d1fae5 }
+    .btn-close{ background:#2a0e10; border:1px solid #4d2126; color:#ffd2d2 }
+    .pit-card .gauge{
+      height:10px; width:100%; border-radius:999px; overflow:hidden; background:#0a1323; border:1px solid #21324d;
+    }
+    .pit-card .bar{
+      height:100%; width:65%; background:linear-gradient(90deg, #22d3ee, #60a5fa);
+    }
+  </style>
 </head>
 <body>
-  <!-- STATE INPUTS (CSS-only toggles) -->
+  <!-- Tabs -->
+  <input class="vh" type="radio" name="tab" id="tab-intro" checked>
+  <input class="vh" type="radio" name="tab" id="tab-terrain">
+  <input class="vh" type="radio" name="tab" id="tab-leader">
+  <input class="vh" type="radio" name="tab" id="tab-race">
+  <input class="vh" type="radio" name="tab" id="tab-podium">
+
+  <!-- Terrain selectors -->
+  <input class="vh" type="radio" name="terrain" id="terrain-rain" checked>
+  <input class="vh" type="radio" name="terrain" id="terrain-snow">
+  <input class="vh" type="radio" name="terrain" id="terrain-desert">
+
+  <!-- Controls -->
+  <input class="vh" type="checkbox" id="play" checked>
+  <input class="vh" type="checkbox" id="pit">
+  <input class="vh" type="radio" name="speed" id="spd-slow">
+  <input class="vh" type="radio" name="speed" id="spd-norm" checked>
+  <input class="vh" type="radio" name="speed" id="spd-fast">
+
+  <!-- Flags -->
   <input class="vh" type="radio" name="flag" id="flag-green" checked>
   <input class="vh" type="radio" name="flag" id="flag-yellow">
   <input class="vh" type="radio" name="flag" id="flag-red">
-  <input class="vh" type="checkbox" id="wx-rain">
-  <input class="vh" type="checkbox" id="pit">
-  <input class="vh" type="checkbox" id="splits">
 
-  <header>
-    <div class="brand">Racing HUD + Lap Replay — Pure CSS</div>
-    <nav aria-label="Controls">
-      <label class="btn" for="flag-green" aria-label="Green flag (race)">
-        <span class="dot g"></span> Green
-      </label>
-      <label class="btn" for="flag-yellow" aria-label="Yellow flag (caution)">
-        <span class="dot y"></span> Yellow
-      </label>
-      <label class="btn" for="flag-red" aria-label="Red flag (pause)">
-        <span class="dot r"></span> Red / Pause
-      </label>
-      <label class="btn" for="wx-rain" aria-pressed="false">Toggle Rain</label>
-      <label class="btn" for="pit" aria-pressed="false">Pit Stop</label>
-      <label class="btn" for="splits" aria-pressed="false">Show Splits</label>
-    </nav>
-  </header>
+  <!-- Driver -->
+  <input class="vh" type="radio" name="driver" id="drv-lec" checked>
+  <input class="vh" type="radio" name="driver" id="drv-ver">
+  <input class="vh" type="radio" name="driver" id="drv-ham">
+  <input class="vh" type="radio" name="driver" id="drv-nor">
+  <input class="vh" type="radio" name="driver" id="drv-sai">
 
-  <main>
-    <!-- LEFT: Track + Rain + Pit UI -->
-    <section class="card" aria-labelledby="track-h">
-      <h2 id="track-h">Track & Car</h2>
-      <div class="content">
-        <div class="track-wrap">
-          <div class="track" role="img" aria-label="Top-down race track with a moving car">
-            <div class="lane"></div>
-            <div class="sf" aria-label="Start/Finish"></div>
-            <!-- Car animated along a loop (core: keyframes + transform) -->
-            <div class="car car-1" aria-label="Car"></div>
-            <!-- Weather overlay -->
-            <div class="rain" aria-hidden="true"></div>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">Racing HUD</div>
+      <nav class="tabs">
+        <label for="tab-intro" class="tab">Intro</label>
+        <label for="tab-terrain" class="tab">Terrains</label>
+        <label for="tab-leader" class="tab">Choose Leader</label>
+        <label for="tab-race" class="tab accent">Race</label>
+        <label for="tab-podium" class="tab">Podium</label>
+      </nav>
+      <div class="top-controls">
+        <label for="play" class="btn primary"></label>
+
+        <div class="speed">
+          <span>Speed</span>
+          <label for="spd-slow" class="chip" data-mph="40">Slow</label>
+          <label for="spd-norm" class="chip" data-mph="120">Normal</label>
+          <label for="spd-fast" class="chip" data-mph="160+">Fast</label>
+        </div>
+
+        <div class="flags" style="display:flex;gap:8px;align-items:center">
+          <span>Flag</span>
+          <label class="chip flag g" for="flag-green">Green</label>
+          <label class="chip flag y" for="flag-yellow">Yellow</label>
+          <label class="chip flag r" for="flag-red">Red</label>
+        </div>
+
+        <label for="pit" class="btn warn">⛽ PIT</label>
+      </div>
+    </header>
+
+    <!-- Intro -->
+    <section class="panel intro">
+      <div class="intro-wrap card">
+        <div class="checker-tape">
+          <div class="tape-track">
+            <span>racing hud</span><span>multiterrain</span><span>pit control</span>
+            <span>racing hud</span><span>multiterrain</span><span>pit control</span>
+          </div>
+        </div>
+
+        <div class="intro-grid">
+          <div>
+            <span class="eyebrow">Welcome</span>
+            <h1 class="hero-title"><em>Take the lead.</em> <span>Race Control</span></h1>
+            <p class="hero-sub">Pick a terrain, choose your driver, and jump into the live race. Toggle flags, adjust speed, and hit the pit when you need fresh rubber.</p>
+
+            <div class="cta-row">
+              <label for="tab-terrain" class="cta-btn">2) Choose Terrain</label>
+              <label for="tab-leader" class="cta-btn">3) Choose Leader</label>
+              <label for="tab-race" class="cta-btn accent">4) Go to Race</label>
+            </div>
+
+            <div class="mini-stats">
+              <div class="mini-card"><div class="mini-num">3</div><div class="mini-label">Terrains</div></div>
+              <div class="mini-card"><div class="mini-num">5</div><div class="mini-label">Cars</div></div>
+              <div class="mini-card"><div class="mini-num">⚑</div><div class="mini-label">Flag Control</div></div>
+            </div>
           </div>
 
-          <!-- Pit panel shows when PIT is toggled -->
-          <div class="pit-box" role="dialog" aria-labelledby="pit-h" aria-modal="false">
-            <div class="content" style="display:grid; gap:10px">
-              <h3 id="pit-h" class="h3">Pit Stop</h3>
-              <div class="pill">Pit Stop Active — animations paused</div>
-              <div class="pit-grid">
-                <div class="summary">
-                  <b>Tyres</b>
-                  <div>Compound: Soft → Medium</div>
-                  <div>Wear: 67% → 0%</div>
-                </div>
-                <div class="summary">
-                  <b>Fuel</b>
-                  <div>Added: +20L</div>
-                  <div>Total: 48L</div>
-                </div>
-              </div>
-              <p class="muted">Uncheck <b>Pit Stop</b> to return to race.</p>
+          <div class="hero-art">
+            <div class="glow-ring"></div>
+            <div class="speedlines"></div>
+            <div class="track-chip">
+              <svg class="track-svg" viewBox="0 0 300 140" aria-hidden="true">
+                <path d="M240 25c20 10 26 30 20 50s-34 36-74 46-78 8-98-12 2-40 30-52 70-14 92-18 20-6 30-14z"
+                      fill="none" stroke="#6f92ff" stroke-width="10" stroke-linecap="round" opacity=".65"/>
+                <g class="start-lights" transform="translate(20,20)">
+                  <circle cx="0" cy="0" r="6"/><circle cx="18" cy="0" r="6"/><circle cx="36" cy="0" r="6"/>
+                </g>
+              </svg>
+              <div class="badge hollow">Live HUD</div>
+              <div class="badge slab">Race</div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- RIGHT: HUD & Splits -->
-    <section class="card" aria-labelledby="hud-h">
-      <h2 id="hud-h">Driver HUD</h2>
-      <div class="content hud">
-        <!-- Speedometer (core: transform rotation + keyframes) -->
-        <div class="speedo" role="img" aria-label="Circular speedometer with moving needle">
-          <div class="flag" aria-hidden="true"></div>
-          <div class="face"></div>
-          <div class="ticks" aria-hidden="true">
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    <!-- Terrains (Image Cards) -->
+    <section class="panel terrains">
+      <div class="terrains-hero">
+        <h2>Select Terrain</h2>
+      </div>
+
+      <div class="terrain-cards simple">
+        <label class="tcard-img" data-terrain="rain" for="terrain-rain">
+          <figure>
+            <img src="assets/images/rain.jpg" alt="Rain terrain">
+            <figcaption>Rain</figcaption>
+          </figure>
+        </label>
+
+        <label class="tcard-img" data-terrain="snow" for="terrain-snow">
+          <figure>
+            <img src="assets/images/snow.jpg" alt="Snow terrain">
+            <figcaption>Snow</figcaption>
+          </figure>
+        </label>
+
+        <label class="tcard-img" data-terrain="desert" for="terrain-desert">
+          <figure>
+            <img src="assets/images/desert.jpg" alt="Desert terrain">
+            <figcaption>Desert</figcaption>
+          </figure>
+        </label>
+      </div>
+    </section>
+
+    <!-- Leader -->
+    <section class="panel leader">
+      <h2>Choose Your Driver</h2>
+
+      <div class="chips driver-chips">
+        <!-- LEC -->
+        <label class="pill ferrari drv" for="drv-lec">
+          LEC
+          <span class="hovercard">
+            <div class="hc-banner"></div>
+            <div class="hc-body">
+              <div class="hc-avatar" style="background-image:url('assets/avatars/lec.jpg')"></div>
+              <div class="hc-meta">
+                <div class="hc-name">Charles Leclerc</div>
+                <div class="hc-team">Scuderia Ferrari</div>
+              </div>
+              <div class="hc-stats">
+                <div><span>Starts</span><b>140+</b></div>
+                <div><span>Wins</span><b>6</b></div>
+                <div><span>Poles</span><b>20+</b></div>
+                <div><span>Podiums</span><b>30+</b></div>
+              </div>
+              <div class="hc-note">Smooth qualifier • Late braker</div>
+            </div>
+          </span>
+        </label>
+
+        <!-- VER -->
+        <label class="pill redbull drv" for="drv-ver">
+          VER
+          <span class="hovercard">
+            <div class="hc-banner"></div>
+            <div class="hc-body">
+              <div class="hc-avatar" style="background-image:url('assets/avatars/ver.jpg')"></div>
+              <div class="hc-meta">
+                <div class="hc-name">Max Verstappen</div>
+                <div class="hc-team">Oracle Red Bull Racing</div>
+              </div>
+              <div class="hc-stats">
+                <div><span>Starts</span><b>180+</b></div>
+                <div><span>Wins</span><b>50+</b></div>
+                <div><span>Poles</span><b>30+</b></div>
+                <div><span>Podiums</span><b>90+</b></div>
+              </div>
+              <div class="hc-note">Consistent • Tire whisperer</div>
+            </div>
+          </span>
+        </label>
+
+        <!-- HAM -->
+        <label class="pill mercedes drv" for="drv-ham">
+          HAM
+          <span class="hovercard">
+            <div class="hc-banner"></div>
+            <div class="hc-body">
+              <div class="hc-avatar" style="background-image:url('assets/avatars/ham.jpg')"></div>
+              <div class="hc-meta">
+                <div class="hc-name">Lewis Hamilton</div>
+                <div class="hc-team">Mercedes-AMG PETRONAS</div>
+              </div>
+              <div class="hc-stats">
+                <div><span>Starts</span><b>320+</b></div>
+                <div><span>Wins</span><b>100+</b></div>
+                <div><span>Poles</span><b>100+</b></div>
+                <div><span>Podiums</span><b>190+</b></div>
+              </div>
+              <div class="hc-note">Race craft • Wet-weather ace</div>
+            </div>
+          </span>
+        </label>
+
+        <!-- NOR -->
+        <label class="pill mclaren drv" for="drv-nor">
+          NOR
+          <span class="hovercard">
+            <div class="hc-banner"></div>
+            <div class="hc-body">
+              <div class="hc-avatar" style="background-image:url('assets/avatars/nor.jpg')"></div>
+              <div class="hc-meta">
+                <div class="hc-name">Lando Norris</div>
+                <div class="hc-team">McLaren</div>
+              </div>
+              <div class="hc-stats">
+                <div><span>Starts</span><b>100+</b></div>
+                <div><span>Wins</span><b>1</b></div>
+                <div><span>Poles</span><b>1+</b></div>
+                <div><span>Podiums</span><b>15+</b></div>
+              </div>
+              <div class="hc-note">Quick over one lap • Agile</div>
+            </div>
+          </span>
+        </label>
+
+        <!-- SAI -->
+        <label class="pill ferrari drv" for="drv-sai">
+          SAI
+          <span class="hovercard">
+            <div class="hc-banner"></div>
+            <div class="hc-body">
+              <div class="hc-avatar" style="background-image:url('assets/avatars/sai.jpg')"></div>
+              <div class="hc-meta">
+                <div class="hc-name">Carlos Sainz</div>
+                <div class="hc-team">Scuderia Ferrari</div>
+              </div>
+              <div class="hc-stats">
+                <div><span>Starts</span><b>180+</b></div>
+                <div><span>Wins</span><b>3+</b></div>
+                <div><span>Poles</span><b>3+</b></div>
+                <div><span>Podiums</span><b>20+</b></div>
+              </div>
+              <div class="hc-note">Calm under pressure</div>
+            </div>
+          </span>
+        </label>
+      </div>
+
+      <div class="card driver-card">
+        <div class="tag">You’re driving as:</div>
+        <div class="bigcode n-driver"></div>
+      </div>
+    </section>
+
+    <!-- Race -->
+    <section class="panel race">
+      <div class="layout">
+        <div class="scene card">
+          <div class="flag-overlay"></div>
+
+          <!-- ====== RAIN ====== -->
+          <div class="wrap rain-wrap">
+            <div class="overlay rain"></div>
+            <svg viewBox="0 0 1000 600" class="svg">
+              <path class="lane" d="M 760 90 C 860 140, 880 210, 860 300 C 840 390, 700 470, 530 510 C 360 550, 210 520, 150 450 C 90 380, 120 300, 230 250 C 340 200, 520 170, 630 150 C 740 130, 740 120, 760 90 Z"/>
+              <path class="lane" d="M 740 120 C 820 150, 830 210, 820 280 C 800 360, 680 430, 520 470 C 360 510, 230 490, 180 430 C 130 370, 150 310, 250 270 C 350 230, 520 200, 610 180 C 700 160, 720 150, 740 120 Z"/>
+              <path id="r-path" class="guide" d="M 750 100 C 840 140, 860 210, 845 290 C 830 370, 700 450, 525 490 C 350 530, 210 505, 165 440 C 120 375, 138 312, 240 270 C 342 228, 520 198, 620 178 C 720 158, 730 140, 750 100 Z"/>
+              <rect class="pit-box" x="680" y="208" width="120" height="44" rx="10" ry="10"/>
+
+              <!-- A GREEN (speed-controlled) -->
+              <g class="car a slow main"><use href="#car-a"/><animateMotion id="am_a_rain_g_slow"  dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car a normal main"><use href="#car-a"/><animateMotion id="am_a_rain_g_norm"  dur="10s" repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car a fast main"><use href="#car-a"/><animateMotion id="am_a_rain_g_fast"  dur="7s"  repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+
+              <!-- B–E GREEN -->
+              <g class="car b main"><use href="#car-b"/><animateMotion id="am_b_rain_g" dur="9s"   repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car c main"><use href="#car-c"/><animateMotion id="am_c_rain_g" dur="11.5s" repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car d main"><use href="#car-d"/><animateMotion id="am_d_rain_g" dur="8.5s"  repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car e main"><use href="#car-e"/><animateMotion id="am_e_rain_g" dur="12s"  repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+
+              <!-- A YELLOW (1.5× slower) -->
+              <g class="car a slow yel"><use href="#car-a"/><animateMotion id="am_a_rain_y_slow" dur="21s"   repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car a normal yel"><use href="#car-a"/><animateMotion id="am_a_rain_y_norm" dur="15s"   repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car a fast yel"><use href="#car-a"/><animateMotion id="am_a_rain_y_fast" dur="10.5s" repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+
+              <!-- B–E YELLOW -->
+              <g class="car b yel"><use href="#car-b"/><animateMotion id="am_b_rain_y" dur="13.5s" repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car c yel"><use href="#car-c"/><animateMotion id="am_c_rain_y" dur="17.25s" repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car d yel"><use href="#car-d"/><animateMotion id="am_d_rain_y" dur="12.75s" repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+              <g class="car e yel"><use href="#car-e"/><animateMotion id="am_e_rain_y" dur="18s"    repeatCount="indefinite" rotate="auto"><mpath href="#r-path"/></animateMotion></g>
+
+              <!-- RED PACK (static placement) -->
+              <g class="redpack">
+                <g transform="translate(690,230) rotate(0)"><use href="#car-a-body"/></g>
+                <g transform="translate(720,230) rotate(0)"><use href="#car-b"/></g>
+                <g transform="translate(750,230) rotate(0)"><use href="#car-c"/></g>
+                <g transform="translate(780,230) rotate(0)"><use href="#car-d"/></g>
+                <g transform="translate(810,230) rotate(0)"><use href="#car-e"/></g>
+              </g>
+            </svg>
+
+            <!-- PIT approach car -->
+            <div class="pit-approach rain" aria-label="pit entry car">
+              <svg viewBox="-16 -10 32 20" width="32" height="16" class="pitcar-svg"><use href="#car-a-body"/></svg>
+            </div>
           </div>
-          <div class="needle" aria-hidden="true"></div>
-          <div class="readout" aria-hidden="true">SPEED · CSS</div>
+
+          <!-- ====== SNOW ====== -->
+          <div class="wrap snow-wrap">
+            <div class="overlay snow"></div>
+            <svg viewBox="0 0 1000 600" class="svg">
+              <path class="lane" d="M 500 80 C 760 80, 890 210, 890 300 C 890 390, 760 520, 500 520 C 240 520, 110 390, 110 300 C 110 210, 240 80, 500 80 Z"/>
+              <path class="lane" d="M 500 120 C 720 120, 830 220, 830 300 C 830 380, 720 480, 500 480 C 280 480, 170 380, 170 300 C 170 220, 280 120, 500 120 Z"/>
+              <path id="s-path" class="guide" d="M 500 90 C 740 90, 860 210, 860 300 C 860 390, 740 510, 500 510 C 260 510, 140 390, 140 300 C 140 210, 260 90, 500 90 Z"/>
+              <rect class="pit-box" x="560" y="210" width="120" height="44" rx="10" ry="10"/>
+
+              <!-- A GREEN -->
+              <g class="car a slow main"><use href="#car-a"/><animateMotion id="am_a_snow_g_slow"  dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car a normal main"><use href="#car-a"/><animateMotion id="am_a_snow_g_norm"  dur="10s" repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car a fast main"><use href="#car-a"/><animateMotion id="am_a_snow_g_fast"  dur="7s"  repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+
+              <!-- B–E GREEN -->
+              <g class="car b main"><use href="#car-b"/><animateMotion id="am_b_snow_g" dur="9s"   repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car c main"><use href="#car-c"/><animateMotion id="am_c_snow_g" dur="11.5s" repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car d main"><use href="#car-d"/><animateMotion id="am_d_snow_g" dur="8.5s"  repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car e main"><use href="#car-e"/><animateMotion id="am_e_snow_g" dur="12s"  repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+
+              <!-- A YELLOW -->
+              <g class="car a slow yel"><use href="#car-a"/><animateMotion id="am_a_snow_y_slow" dur="21s"   repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car a normal yel"><use href="#car-a"/><animateMotion id="am_a_snow_y_norm" dur="15s"   repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car a fast yel"><use href="#car-a"/><animateMotion id="am_a_snow_y_fast" dur="10.5s" repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+
+              <!-- B–E YELLOW -->
+              <g class="car b yel"><use href="#car-b"/><animateMotion id="am_b_snow_y" dur="13.5s" repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car c yel"><use href="#car-c"/><animateMotion id="am_c_snow_y" dur="17.25s" repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car d yel"><use href="#car-d"/><animateMotion id="am_d_snow_y" dur="12.75s" repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+              <g class="car e yel"><use href="#car-e"/><animateMotion id="am_e_snow_y" dur="18s"    repeatCount="indefinite" rotate="auto"><mpath href="#s-path"/></animateMotion></g>
+
+              <!-- RED PACK (static placement) -->
+              <g class="redpack">
+                <g transform="translate(575,232) rotate(0)"><use href="#car-a-body"/></g>
+                <g transform="translate(605,232) rotate(0)"><use href="#car-b"/></g>
+                <g transform="translate(635,232) rotate(0)"><use href="#car-c"/></g>
+                <g transform="translate(665,232) rotate(0)"><use href="#car-d"/></g>
+                <g transform="translate(695,232) rotate(0)"><use href="#car-e"/></g>
+              </g>
+            </svg>
+
+            <div class="pit-approach snow" aria-label="pit entry car">
+              <svg viewBox="-16 -10 32 20" width="32" height="16" class="pitcar-svg"><use href="#car-a-body"/></svg>
+            </div>
+          </div>
+
+          <!-- ====== DESERT ====== -->
+          <div class="wrap desert-wrap">
+            <div class="overlay desert"></div>
+            <svg viewBox="0 0 1000 600" class="svg">
+              <path class="lane" d="M 800 110 C 880 130, 900 210, 860 300 C 820 390, 670 450, 470 470 C 270 490, 130 450, 115 370 C 100 290, 220 210, 410 170 C 600 130, 740 150, 800 110 Z"/>
+              <path class="lane" d="M 780 140 C 840 160, 850 210, 820 280 C 790 350, 660 410, 470 430 C 280 450, 160 420, 145 360 C 130 300, 230 230, 410 195 C 590 160, 720 170, 780 140 Z"/>
+              <path id="d-path" class="guide" d="M 790 120 C 860 140, 880 210, 840 290 C 800 370, 660 430, 470 450 C 280 470, 150 430, 130 360 C 110 290, 220 220, 400 185 C 580 150, 720 160, 790 120 Z"/>
+              <rect class="pit-box" x="640" y="212" width="120" height="44" rx="10" ry="10"/>
+
+              <!-- A GREEN -->
+              <g class="car a slow main"><use href="#car-a"/><animateMotion id="am_a_des_g_slow"  dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car a normal main"><use href="#car-a"/><animateMotion id="am_a_des_g_norm"  dur="10s" repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car a fast main"><use href="#car-a"/><animateMotion id="am_a_des_g_fast"  dur="7s"  repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+
+              <!-- B–E GREEN -->
+              <g class="car b main"><use href="#car-b"/><animateMotion id="am_b_des_g" dur="9s"   repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car c main"><use href="#car-c"/><animateMotion id="am_c_des_g" dur="11.5s" repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car d main"><use href="#car-d"/><animateMotion id="am_d_des_g" dur="8.5s"  repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car e main"><use href="#car-e"/><animateMotion id="am_e_des_g" dur="12s"  repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+
+              <!-- A YELLOW -->
+              <g class="car a slow yel"><use href="#car-a"/><animateMotion id="am_a_des_y_slow" dur="21s"   repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car a normal yel"><use href="#car-a"/><animateMotion id="am_a_des_y_norm" dur="15s"   repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car a fast yel"><use href="#car-a"/><animateMotion id="am_a_des_y_fast" dur="10.5s" repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+
+              <!-- B–E YELLOW -->
+              <g class="car b yel"><use href="#car-b"/><animateMotion id="am_b_des_y" dur="13.5s" repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car c yel"><use href="#car-c"/><animateMotion id="am_c_des_y" dur="17.25s" repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car d yel"><use href="#car-d"/><animateMotion id="am_d_des_y" dur="12.75s" repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+              <g class="car e yel"><use href="#car-e"/><animateMotion id="am_e_des_y" dur="18s"    repeatCount="indefinite" rotate="auto"><mpath href="#d-path"/></animateMotion></g>
+
+              <!-- RED PACK (static placement) -->
+              <g class="redpack">
+                <g transform="translate(655,235) rotate(0)"><use href="#car-a-body"/></g>
+                <g transform="translate(685,235) rotate(0)"><use href="#car-b"/></g>
+                <g transform="translate(715,235) rotate(0)"><use href="#car-c"/></g>
+                <g transform="translate(745,235) rotate(0)"><use href="#car-d"/></g>
+                <g transform="translate(775,235) rotate(0)"><use href="#car-e"/></g>
+              </g>
+            </svg>
+
+            <div class="pit-approach desert" aria-label="pit entry car">
+              <svg viewBox="-16 -10 32 20" width="32" height="16" class="pitcar-svg"><use href="#car-a-body"/></svg>
+            </div>
+          </div>
+
+          <!-- Symbols/Defs -->
+          <svg width="0" height="0" style="position:absolute"><defs>
+            <!-- Cars -->
+            <g id="car-a"><use href="#car-a-body"/></g>
+            <g id="car-b"><rect x="-16" y="-8" width="32" height="16" rx="4" ry="4" fill="#0fb"/><rect x="-18" y="-4" width="6" height="8" fill="#087"/><rect x="12" y="-4" width="8" height="8" fill="#0a9"/><circle cx="-8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/><circle cx="8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/></g>
+            <g id="car-c"><rect x="-16" y="-8" width="32" height="16" rx="4" ry="4" fill="#ff8c00"/><rect x="-18" y="-4" width="6" height="8" fill="#b36000"/><rect x="12" y="-4" width="8" height="8" fill="#d97706"/><circle cx="-8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/><circle cx="8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/></g>
+            <g id="car-d"><rect x="-16" y="-8" width="32" height="16" rx="4" ry="4" fill="#4ade80"/><rect x="-18" y="-4" width="6" height="8" fill="#1f8f4a"/><rect x="12" y="-4" width="8" height="8" fill="#16a34a"/><circle cx="-8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/><circle cx="8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/></g>
+            <g id="car-e"><rect x="-16" y="-8" width="32" height="16" rx="4" ry="4" fill="#60a5fa"/><rect x="-18" y="-4" width="6" height="8" fill="#1d4ed8"/><rect x="12" y="-4" width="8" height="8" fill="#3b82f6"/><circle cx="-8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/><circle cx="8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/></g>
+            <g id="car-a-body"><rect x="-16" y="-8" width="32" height="16" rx="4" ry="4" fill="#e23c3c"/><rect x="-18" y="-4" width="6" height="8" fill="#a31e1e"/><rect x="12" y="-4" width="8" height="8" fill="#b01c1c"/><circle cx="-8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/><circle cx="8" cy="9" r="3.6" fill="#111" stroke="#eee" stroke-width="1"/></g>
+
+            <!-- Tiny seconds timer (00–59) reusable symbol -->
+            <symbol id="seconds-00-59" viewBox="0 0 34 16">
+              <!-- tens (0..5, changes every 10s) -->
+              <text x="0" y="12">0
+                <animate class="tensAnim" attributeName="opacity" values="1;0;0;0;0;0" keyTimes="0;0.1667;0.3333;0.5;0.6667;0.8333" dur="60s" repeatCount="indefinite"/>
+              </text>
+              <text x="0" y="12">1
+                <animate class="tensAnim" attributeName="opacity" values="0;1;0;0;0;0" keyTimes="0;0.1667;0.3333;0.5;0.6667;0.8333" dur="60s" repeatCount="indefinite"/>
+              </text>
+              <text x="0" y="12">2
+                <animate class="tensAnim" attributeName="opacity" values="0;0;1;0;0;0" keyTimes="0;0.1667;0.3333;0.5;0.6667;0.8333" dur="60s" repeatCount="indefinite"/>
+              </text>
+              <text x="0" y="12">3
+                <animate class="tensAnim" attributeName="opacity" values="0;0;0;1;0;0" keyTimes="0;0.1667;0.3333;0.5;0.6667;0.8333" dur="60s" repeatCount="indefinite"/>
+              </text>
+              <text x="0" y="12">4
+                <animate class="tensAnim" attributeName="opacity" values="0;0;0;0;1;0" keyTimes="0;0.1667;0.3333;0.5;0.6667;0.8333" dur="60s" repeatCount="indefinite"/>
+              </text>
+              <text x="0" y="12">5
+                <animate class="tensAnim" attributeName="opacity" values="0;0;0;0;0;1" keyTimes="0;0.1667;0.3333;0.5;0.6667;0.8333" dur="60s" repeatCount="indefinite"/>
+              </text>
+
+              <!-- ones (0..9, changes every 1s) -->
+              <g transform="translate(12,0)">
+                <text x="0" y="12">0 <animate class="onesAnim" attributeName="opacity" values="1;0;0;0;0;0;0;0;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">1 <animate class="onesAnim" attributeName="opacity" values="0;1;0;0;0;0;0;0;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">2 <animate class="onesAnim" attributeName="opacity" values="0;0;1;0;0;0;0;0;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">3 <animate class="onesAnim" attributeName="opacity" values="0;0;0;1;0;0;0;0;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">4 <animate class="onesAnim" attributeName="opacity" values="0;0;0;0;1;0;0;0;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">5 <animate class="onesAnim" attributeName="opacity" values="0;0;0;0;0;1;0;0;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">6 <animate class="onesAnim" attributeName="opacity" values="0;0;0;0;0;0;1;0;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">7 <animate class="onesAnim" attributeName="opacity" values="0;0;0;0;0;0;0;1;0;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">8 <animate class="onesAnim" attributeName="opacity" values="0;0;0;0;0;0;0;0;1;0" dur="10s" repeatCount="indefinite"/></text>
+                <text x="0" y="12">9 <animate class="onesAnim" attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1" dur="10s" repeatCount="indefinite"/></text>
+              </g>
+            </symbol>
+          </defs></svg>
+
+          <!-- HUD -->
+          <div class="hud-strip">
+            <div>Driver: <span class="code n-driver"></span></div>
+            <div>Speed:  <span class="code n-speed"></span></div>
+            <div>Flag:   <span class="code n-flag"></span></div>
+            <div>Pit:    <span class="code n-pit"></span></div>
+
+            <!-- Lap time (00:SS), auto-restarts every A-car lap) -->
+            <div class="time-chip">
+              ⏱
+              <svg class="chip-svg chip-timer" viewBox="0 0 64 16" aria-label="Current lap time (mm:ss)">
+                <text x="0" y="12">00:</text>
+                <g transform="translate(28,0)">
+                  <use href="#seconds-00-59"/>
+                  <!-- Restart the timer each A-lap (all variants) -->
+                  <set attributeName="visibility" to="visible"
+                      begin="am_a_rain_g_slow.begin;am_a_rain_g_norm.begin;am_a_rain_g_fast.begin;
+                             am_a_rain_y_slow.begin;am_a_rain_y_norm.begin;am_a_rain_y_fast.begin;
+                             am_a_snow_g_slow.begin;am_a_snow_g_norm.begin;am_a_snow_g_fast.begin;
+                             am_a_snow_y_slow.begin;am_a_snow_y_norm.begin;am_a_snow_y_fast.begin;
+                             am_a_des_g_slow.begin;am_a_des_g_norm.begin;am_a_des_g_fast.begin;
+                             am_a_des_y_slow.begin;am_a_des_y_norm.begin;am_a_des_y_fast.begin;
+                             am_a_rain_g_slow.repeat(1);am_a_rain_g_norm.repeat(1);am_a_rain_g_fast.repeat(1);
+                             am_a_rain_y_slow.repeat(1);am_a_rain_y_norm.repeat(1);am_a_rain_y_fast.repeat(1);
+                             am_a_snow_g_slow.repeat(1);am_a_snow_g_norm.repeat(1);am_a_snow_g_fast.repeat(1);
+                             am_a_snow_y_slow.repeat(1);am_a_snow_y_norm.repeat(1);am_a_snow_y_fast.repeat(1);
+                             am_a_des_g_slow.repeat(1);am_a_des_g_norm.repeat(1);am_a_des_g_fast.repeat(1);
+                             am_a_des_y_slow.repeat(1);am_a_des_y_norm.repeat(1);am_a_des_y_fast.repeat(1)"
+                      dur="0.001s" fill="remove"/>
+                  <animate xlink:href="#seconds-00-59 .tensAnim" attributeName="begin" to="0s" dur="0.001s"
+                      begin="am_a_rain_g_slow.begin;am_a_rain_g_norm.begin;am_a_rain_g_fast.begin;
+                             am_a_rain_y_slow.begin;am_a_rain_y_norm.begin;am_a_rain_y_fast.begin;
+                             am_a_snow_g_slow.begin;am_a_snow_g_norm.begin;am_a_snow_g_fast.begin;
+                             am_a_snow_y_slow.begin;am_a_snow_y_norm.begin;am_a_snow_y_fast.begin;
+                             am_a_des_g_slow.begin;am_a_des_g_norm.begin;am_a_des_g_fast.begin;
+                             am_a_des_y_slow.begin;am_a_des_y_norm.begin;am_a_des_y_fast.begin;
+                             am_a_rain_g_slow.repeat(1);am_a_rain_g_norm.repeat(1);am_a_rain_g_fast.repeat(1);
+                             am_a_rain_y_slow.repeat(1);am_a_rain_y_norm.repeat(1);am_a_rain_y_fast.repeat(1);
+                             am_a_snow_g_slow.repeat(1);am_a_snow_g_norm.repeat(1);am_a_snow_g_fast.repeat(1);
+                             am_a_snow_y_slow.repeat(1);am_a_snow_y_norm.repeat(1);am_a_snow_y_fast.repeat(1);
+                             am_a_des_g_slow.repeat(1);am_a_des_g_norm.repeat(1);am_a_des_g_fast.repeat(1);
+                             am_a_des_y_slow.repeat(1);am_a_des_y_norm.repeat(1);am_a_des_y_fast.repeat(1)"/>
+                  <animate xlink:href="#seconds-00-59 .onesAnim" attributeName="begin" to="0s" dur="0.001s"
+                      begin="am_a_rain_g_slow.begin;am_a_rain_g_norm.begin;am_a_rain_g_fast.begin;
+                             am_a_rain_y_slow.begin;am_a_rain_y_norm.begin;am_a_rain_y_fast.begin;
+                             am_a_snow_g_slow.begin;am_a_snow_g_norm.begin;am_a_snow_g_fast.begin;
+                             am_a_snow_y_slow.begin;am_a_snow_y_norm.begin;am_a_snow_y_fast.begin;
+                             am_a_des_g_slow.begin;am_a_des_g_norm.begin;am_a_des_g_fast.begin;
+                             am_a_des_y_slow.begin;am_a_des_y_norm.begin;am_a_des_y_fast.begin;
+                             am_a_rain_g_slow.repeat(1);am_a_rain_g_norm.repeat(1);am_a_rain_g_fast.repeat(1);
+                             am_a_rain_y_slow.repeat(1);am_a_rain_y_norm.repeat(1);am_a_rain_y_fast.repeat(1);
+                             am_a_snow_g_slow.repeat(1);am_a_snow_g_norm.repeat(1);am_a_snow_g_fast.repeat(1);
+                             am_a_snow_y_slow.repeat(1);am_a_snow_y_norm.repeat(1);am_a_snow_y_fast.repeat(1);
+                             am_a_des_g_slow.repeat(1);am_a_des_g_norm.repeat(1);am_a_des_g_fast.repeat(1);
+                             am_a_des_y_slow.repeat(1);am_a_des_y_norm.repeat(1);am_a_des_y_fast.repeat(1)"/>
+                </g>
+              </svg>
+              <span class="chip-fallback">00:00</span>
+            </div>
+
+            <!-- Lap chip (auto 1→10; speed/flag aware) -->
+            <div class="lap-chip">
+              <svg class="chip-svg chip-lap" viewBox="0 0 80 16" aria-label="Lap count">
+                <text x="0" y="12">Lap</text>
+
+                <!-- GREEN • Slow 14s -->
+                <g class="lapset g-slow" transform="translate(32,0)">
+                  <text x="0" y="12">1<animate attributeName="opacity" values="1;0;0;0;0;0;0;0;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">2<animate attributeName="opacity" values="0;1;0;0;0;0;0;0;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">3<animate attributeName="opacity" values="0;0;1;0;0;0;0;0;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">4<animate attributeName="opacity" values="0;0;0;1;0;0;0;0;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">5<animate attributeName="opacity" values="0;0;0;0;1;0;0;0;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">6<animate attributeName="opacity" values="0;0;0;0;0;1;0;0;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">7<animate attributeName="opacity" values="0;0;0;0;0;0;1;0;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">8<animate attributeName="opacity" values="0;0;0;0;0;0;0;1;0;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">9<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;0;0" dur="140s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">10<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="140s" repeatCount="indefinite"/></text>
+                </g>
+
+                <!-- GREEN • Normal 10s -->
+                <g class="lapset g-norm" transform="translate(32,0)">
+                  <text x="0" y="12">1<animate attributeName="opacity" values="1;0;0;0;0;0;0;0;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">2<animate attributeName="opacity" values="0;1;0;0;0;0;0;0;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">3<animate attributeName="opacity" values="0;0;1;0;0;0;0;0;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">4<animate attributeName="opacity" values="0;0;0;1;0;0;0;0;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">5<animate attributeName="opacity" values="0;0;0;0;1;0;0;0;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">6<animate attributeName="opacity" values="0;0;0;0;0;1;0;0;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">7<animate attributeName="opacity" values="0;0;0;0;0;0;1;0;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">8<animate attributeName="opacity" values="0;0;0;0;0;0;0;1;0;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">9<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;0;0" dur="100s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">10<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="100s" repeatCount="indefinite"/></text>
+                </g>
+
+                <!-- GREEN • Fast 7s -->
+                <g class="lapset g-fast" transform="translate(32,0)">
+                  <text x="0" y="12">1<animate attributeName="opacity" values="1;0;0;0;0;0;0;0;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">2<animate attributeName="opacity" values="0;1;0;0;0;0;0;0;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">3<animate attributeName="opacity" values="0;0;1;0;0;0;0;0;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">4<animate attributeName="opacity" values="0;0;0;1;0;0;0;0;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">5<animate attributeName="opacity" values="0;0;0;0;1;0;0;0;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">6<animate attributeName="opacity" values="0;0;0;0;0;1;0;0;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">7<animate attributeName="opacity" values="0;0;0;0;0;0;1;0;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">8<animate attributeName="opacity" values="0;0;0;0;0;0;0;1;0;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">9<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;0;0" dur="70s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">10<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="70s" repeatCount="indefinite"/></text>
+                </g>
+
+                <!-- YELLOW • Slow 21s -->
+                <g class="lapset y-slow" transform="translate(32,0)">
+                  <text x="0" y="12">1<animate attributeName="opacity" values="1;0;0;0;0;0;0;0;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">2<animate attributeName="opacity" values="0;1;0;0;0;0;0;0;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">3<animate attributeName="opacity" values="0;0;1;0;0;0;0;0;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">4<animate attributeName="opacity" values="0;0;0;1;0;0;0;0;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">5<animate attributeName="opacity" values="0;0;0;0;1;0;0;0;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">6<animate attributeName="opacity" values="0;0;0;0;0;1;0;0;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">7<animate attributeName="opacity" values="0;0;0;0;0;0;1;0;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">8<animate attributeName="opacity" values="0;0;0;0;0;0;0;1;0;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">9<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;0;0" dur="210s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">10<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="210s" repeatCount="indefinite"/></text>
+                </g>
+
+                <!-- YELLOW • Normal 15s -->
+                <g class="lapset y-norm" transform="translate(32,0)">
+                  <text x="0" y="12">1<animate attributeName="opacity" values="1;0;0;0;0;0;0;0;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">2<animate attributeName="opacity" values="0;1;0;0;0;0;0;0;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">3<animate attributeName="opacity" values="0;0;1;0;0;0;0;0;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">4<animate attributeName="opacity" values="0;0;0;1;0;0;0;0;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">5<animate attributeName="opacity" values="0;0;0;0;1;0;0;0;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">6<animate attributeName="opacity" values="0;0;0;0;0;1;0;0;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">7<animate attributeName="opacity" values="0;0;0;0;0;0;1;0;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">8<animate attributeName="opacity" values="0;0;0;0;0;0;0;1;0;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">9<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;0;0" dur="150s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">10<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="150s" repeatCount="indefinite"/></text>
+                </g>
+
+                <!-- YELLOW • Fast 10.5s -->
+                <g class="lapset y-fast" transform="translate(32,0)">
+                  <text x="0" y="12">1<animate attributeName="opacity" values="1;0;0;0;0;0;0;0;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">2<animate attributeName="opacity" values="0;1;0;0;0;0;0;0;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">3<animate attributeName="opacity" values="0;0;1;0;0;0;0;0;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">4<animate attributeName="opacity" values="0;0;0;1;0;0;0;0;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">5<animate attributeName="opacity" values="0;0;0;0;1;0;0;0;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">6<animate attributeName="opacity" values="0;0;0;0;0;1;0;0;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">7<animate attributeName="opacity" values="0;0;0;0;0;0;1;0;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">8<animate attributeName="opacity" values="0;0;0;0;0;0;0;1;0;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">9<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;1;0;0" dur="105s" repeatCount="indefinite"/></text>
+                  <text x="0" y="12">10<animate attributeName="opacity" values="0;0;0;0;0;0;0;0;0;1;0" dur="105s" repeatCount="indefinite"/></text>
+                </g>
+
+                <!-- RED static -->
+                <g class="lap-static"><text x="4" y="17">—</text></g>
+              </svg>
+            </div>
+          </div>
         </div>
 
-        <!-- Splits / Leaderboard (stretch: slide-in) -->
-        <aside class="splits" aria-label="Lap split times">
-          <table>
-            <thead>
-              <tr><th>Lap</th><th>Sector 1</th><th>Sector 2</th><th>Sector 3</th><th>Total</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>10</td><td>31.284</td><td>28.771</td><td>33.011</td><td><b>1:33.066</b></td></tr>
-              <tr><td>11</td><td>31.102</td><td>28.955</td><td>33.201</td><td>1:33.258</td></tr>
-              <tr><td>12</td><td>31.500</td><td>29.210</td><td>33.180</td><td>1:33.890</td></tr>
-              <tr><td>13</td><td>31.089</td><td>28.660</td><td>33.099</td><td class="pb">1:32.848</td></tr>
-              <tr><td>14</td><td>31.410</td><td>29.050</td><td>33.330</td><td>1:33.790</td></tr>
-            </tbody>
-          </table>
+        <aside class="side card">
+          <!-- Speedometer -->
+          <div class="analog-gauge">
+            <svg class="mph-gauge" viewBox="0 0 220 220" aria-label="speedometer">
+              <circle cx="110" cy="110" r="106" fill="#0a0f18" stroke="#d0d5db" stroke-width="6"/>
+              <circle cx="110" cy="110" r="95" fill="#0d121c" stroke="#2b3240" stroke-width="2"/>
+              <g stroke="#e5e7eb" stroke-linecap="round">
+                <g transform="rotate(-120 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(-90 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(-60 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(-30 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(0 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(30 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(60 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(90 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+                <g transform="rotate(120 110 110)"><line x1="110" y1="18" x2="110" y2="30" stroke-width="3"/></g>
+              </g>
+              <defs>
+                <g id="needle-base">
+                  <line x1="110" y1="110" x2="110" y2="18" stroke="#ff3b3b" stroke-width="4" stroke-linecap="round"/>
+                  <circle cx="110" cy="110" r="6" fill="#0f1522" stroke="#d9d9d9" stroke-width="2"/>
+                </g>
+              </defs>
+              <g class="needle n-red"><use href="#needle-base" transform="rotate(-120 110 110)"/></g>
+              <!-- GREEN -->
+              <g class="needle g slow"><use href="#needle-base" transform="rotate(-60 110 110)"/></g>
+              <g class="needle g norm"><use href="#needle-base" transform="rotate(60 110 110)"/></g>
+              <g class="needle g fast"><use href="#needle-base" transform="rotate(130 110 110)"/></g>
+              <!-- YELLOW reduced -->
+              <g class="needle y slow"><use href="#needle-base" transform="rotate(-78 110 110)"/></g>
+              <g class="needle y norm"><use href="#needle-base" transform="rotate(6 110 110)"/></g>
+              <g class="needle y fast"><use href="#needle-base" transform="rotate(48 110 110)"/></g>
+            </svg>
+            <div class="mph-readout"><span class="mph-val"></span></div>
+          </div>
+
+          <!-- Per-car lap timers (live seconds) -->
+          <div class="panelish">
+            <div class="label">Lap Times (live seconds)</div>
+            <div class="laptimes">
+              <!-- A -->
+              <div class="row"><div class="name">A</div><div class="val">
+                <svg class="lt" viewBox="0 0 34 16" aria-label="A lap seconds">
+                  <use href="#seconds-00-59"/>
+                  <set attributeName="visibility" to="visible"
+                       begin="am_a_rain_g_slow.begin;am_a_rain_g_norm.begin;am_a_rain_g_fast.begin;
+                              am_a_rain_y_slow.begin;am_a_rain_y_norm.begin;am_a_rain_y_fast.begin;
+                              am_a_snow_g_slow.begin;am_a_snow_g_norm.begin;am_a_snow_g_fast.begin;
+                              am_a_snow_y_slow.begin;am_a_snow_y_norm.begin;am_a_snow_y_fast.begin;
+                              am_a_des_g_slow.begin;am_a_des_g_norm.begin;am_a_des_g_fast.begin;
+                              am_a_des_y_slow.begin;am_a_des_y_norm.begin;am_a_des_y_fast.begin;
+                              am_a_rain_g_slow.repeat(1);am_a_rain_g_norm.repeat(1);am_a_rain_g_fast.repeat(1);
+                              am_a_rain_y_slow.repeat(1);am_a_rain_y_norm.repeat(1);am_a_rain_y_fast.repeat(1);
+                              am_a_snow_g_slow.repeat(1);am_a_snow_g_norm.repeat(1);am_a_snow_g_fast.repeat(1);
+                              am_a_snow_y_slow.repeat(1);am_a_snow_y_norm.repeat(1);am_a_snow_y_fast.repeat(1);
+                              am_a_des_g_slow.repeat(1);am_a_des_g_norm.repeat(1);am_a_des_g_fast.repeat(1);
+                              am_a_des_y_slow.repeat(1);am_a_des_y_norm.repeat(1);am_a_des_y_fast.repeat(1)"
+                       dur="0.001s" fill="remove"/>
+                  <animate xlink:href="#seconds-00-59 .tensAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_a_rain_g_slow.begin;am_a_rain_g_norm.begin;am_a_rain_g_fast.begin;
+                                  am_a_rain_y_slow.begin;am_a_rain_y_norm.begin;am_a_rain_y_fast.begin;
+                                  am_a_snow_g_slow.begin;am_a_snow_g_norm.begin;am_a_snow_g_fast.begin;
+                                  am_a_snow_y_slow.begin;am_a_snow_y_norm.begin;am_a_snow_y_fast.begin;
+                                  am_a_des_g_slow.begin;am_a_des_g_norm.begin;am_a_des_g_fast.begin;
+                                  am_a_des_y_slow.begin;am_a_des_y_norm.begin;am_a_des_y_fast.begin;
+                                  am_a_rain_g_slow.repeat(1);am_a_rain_g_norm.repeat(1);am_a_rain_g_fast.repeat(1);
+                                  am_a_rain_y_slow.repeat(1);am_a_rain_y_norm.repeat(1);am_a_rain_y_fast.repeat(1);
+                                  am_a_snow_g_slow.repeat(1);am_a_snow_g_norm.repeat(1);am_a_snow_g_fast.repeat(1);
+                                  am_a_snow_y_slow.repeat(1);am_a_snow_y_norm.repeat(1);am_a_snow_y_fast.repeat(1);
+                                  am_a_des_g_slow.repeat(1);am_a_des_g_norm.repeat(1);am_a_des_g_fast.repeat(1);
+                                  am_a_des_y_slow.repeat(1);am_a_des_y_norm.repeat(1);am_a_des_y_fast.repeat(1)"/>
+                  <animate xlink:href="#seconds-00-59 .onesAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_a_rain_g_slow.begin;am_a_rain_g_norm.begin;am_a_rain_g_fast.begin;
+                                  am_a_rain_y_slow.begin;am_a_rain_y_norm.begin;am_a_rain_y_fast.begin;
+                                  am_a_snow_g_slow.begin;am_a_snow_g_norm.begin;am_a_snow_g_fast.begin;
+                                  am_a_snow_y_slow.begin;am_a_snow_y_norm.begin;am_a_snow_y_fast.begin;
+                                  am_a_des_g_slow.begin;am_a_des_g_norm.begin;am_a_des_g_fast.begin;
+                                  am_a_des_y_slow.begin;am_a_des_y_norm.begin;am_a_des_y_fast.begin;
+                                  am_a_rain_g_slow.repeat(1);am_a_rain_g_norm.repeat(1);am_a_rain_g_fast.repeat(1);
+                                  am_a_rain_y_slow.repeat(1);am_a_rain_y_norm.repeat(1);am_a_rain_y_fast.repeat(1);
+                                  am_a_snow_g_slow.repeat(1);am_a_snow_g_norm.repeat(1);am_a_snow_g_fast.repeat(1);
+                                  am_a_snow_y_slow.repeat(1);am_a_snow_y_norm.repeat(1);am_a_snow_y_fast.repeat(1);
+                                  am_a_des_g_slow.repeat(1);am_a_des_g_norm.repeat(1);am_a_des_g_fast.repeat(1);
+                                  am_a_des_y_slow.repeat(1);am_a_des_y_norm.repeat(1);am_a_des_y_fast.repeat(1)"/>
+                </svg>
+                <span class="hint">sec</span>
+              </div></div>
+
+              <!-- B -->
+              <div class="row"><div class="name">B</div><div class="val">
+                <svg class="lt" viewBox="0 0 34 16" aria-label="B lap seconds">
+                  <use href="#seconds-00-59"/>
+                  <set attributeName="visibility" to="visible"
+                       begin="am_b_rain_g.begin;am_b_snow_g.begin;am_b_des_g.begin;
+                              am_b_rain_y.begin;am_b_snow_y.begin;am_b_des_y.begin;
+                              am_b_rain_g.repeat(1);am_b_snow_g.repeat(1);am_b_des_g.repeat(1);
+                              am_b_rain_y.repeat(1);am_b_snow_y.repeat(1);am_b_des_y.repeat(1)"
+                       dur="0.001s" fill="remove"/>
+                  <animate xlink:href="#seconds-00-59 .tensAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_b_rain_g.begin;am_b_snow_g.begin;am_b_des_g.begin;am_b_rain_y.begin;am_b_snow_y.begin;am_b_des_y.begin;
+                                  am_b_rain_g.repeat(1);am_b_snow_g.repeat(1);am_b_des_g.repeat(1);am_b_rain_y.repeat(1);am_b_snow_y.repeat(1);am_b_des_y.repeat(1)"/>
+                  <animate xlink:href="#seconds-00-59 .onesAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_b_rain_g.begin;am_b_snow_g.begin;am_b_des_g.begin;am_b_rain_y.begin;am_b_snow_y.begin;am_b_des_y.begin;
+                                  am_b_rain_g.repeat(1);am_b_snow_g.repeat(1);am_b_des_g.repeat(1);am_b_rain_y.repeat(1);am_b_snow_y.repeat(1);am_b_des_y.repeat(1)"/>
+                </svg>
+                <span class="hint">sec</span>
+              </div></div>
+
+              <!-- C -->
+              <div class="row"><div class="name">C</div><div class="val">
+                <svg class="lt" viewBox="0 0 34 16" aria-label="C lap seconds">
+                  <use href="#seconds-00-59"/>
+                  <set attributeName="visibility" to="visible"
+                       begin="am_c_rain_g.begin;am_c_snow_g.begin;am_c_des_g.begin;
+                              am_c_rain_y.begin;am_c_snow_y.begin;am_c_des_y.begin;
+                              am_c_rain_g.repeat(1);am_c_snow_g.repeat(1);am_c_des_g.repeat(1);
+                              am_c_rain_y.repeat(1);am_c_snow_y.repeat(1);am_c_des_y.repeat(1)"
+                       dur="0.001s" fill="remove"/>
+                  <animate xlink:href="#seconds-00-59 .tensAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_c_rain_g.begin;am_c_snow_g.begin;am_c_des_g.begin;am_c_rain_y.begin;am_c_snow_y.begin;am_c_des_y.begin;
+                                  am_c_rain_g.repeat(1);am_c_snow_g.repeat(1);am_c_des_g.repeat(1);am_c_rain_y.repeat(1);am_c_snow_y.repeat(1);am_c_des_y.repeat(1)"/>
+                  <animate xlink:href="#seconds-00-59 .onesAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_c_rain_g.begin;am_c_snow_g.begin;am_c_des_g.begin;am_c_rain_y.begin;am_c_snow_y.begin;am_c_des_y.begin;
+                                  am_c_rain_g.repeat(1);am_c_snow_g.repeat(1);am_c_des_g.repeat(1);am_c_rain_y.repeat(1);am_c_snow_y.repeat(1);am_c_des_y.repeat(1)"/>
+                </svg>
+                <span class="hint">sec</span>
+              </div></div>
+
+              <!-- D -->
+              <div class="row"><div class="name">D</div><div class="val">
+                <svg class="lt" viewBox="0 0 34 16" aria-label="D lap seconds">
+                  <use href="#seconds-00-59"/>
+                  <set attributeName="visibility" to="visible"
+                       begin="am_d_rain_g.begin;am_d_snow_g.begin;am_d_des_g.begin;
+                              am_d_rain_y.begin;am_d_snow_y.begin;am_d_des_y.begin;
+                              am_d_rain_g.repeat(1);am_d_snow_g.repeat(1);am_d_des_g.repeat(1);
+                              am_d_rain_y.repeat(1);am_d_snow_y.repeat(1);am_d_des_y.repeat(1)"
+                       dur="0.001s" fill="remove"/>
+                  <animate xlink:href="#seconds-00-59 .tensAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_d_rain_g.begin;am_d_snow_g.begin;am_d_des_g.begin;am_d_rain_y.begin;am_d_snow_y.begin;am_d_des_y.begin;
+                                  am_d_rain_g.repeat(1);am_d_snow_g.repeat(1);am_d_des_g.repeat(1);am_d_rain_y.repeat(1);am_d_snow_y.repeat(1);am_d_des_y.repeat(1)"/>
+                  <animate xlink:href="#seconds-00-59 .onesAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_d_rain_g.begin;am_d_snow_g.begin;am_d_des_g.begin;am_d_rain_y.begin;am_d_snow_y.begin;am_d_des_y.begin;
+                                  am_d_rain_g.repeat(1);am_d_snow_g.repeat(1);am_d_des_g.repeat(1);am_d_rain_y.repeat(1);am_d_snow_y.repeat(1);am_d_des_y.repeat(1)"/>
+                </svg>
+                <span class="hint">sec</span>
+              </div></div>
+
+              <!-- E -->
+              <div class="row"><div class="name">E</div><div class="val">
+                <svg class="lt" viewBox="0 0 34 16" aria-label="E lap seconds">
+                  <use href="#seconds-00-59"/>
+                  <set attributeName="visibility" to="visible"
+                       begin="am_e_rain_g.begin;am_e_snow_g.begin;am_e_des_g.begin;
+                              am_e_rain_y.begin;am_e_snow_y.begin;am_e_des_y.begin;
+                              am_e_rain_g.repeat(1);am_e_snow_g.repeat(1);am_e_des_g.repeat(1);
+                              am_e_rain_y.repeat(1);am_e_snow_y.repeat(1);am_e_des_y.repeat(1)"
+                       dur="0.001s" fill="remove"/>
+                  <animate xlink:href="#seconds-00-59 .tensAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_e_rain_g.begin;am_e_snow_g.begin;am_e_des_g.begin;am_e_rain_y.begin;am_e_snow_y.begin;am_e_des_y.begin;
+                                  am_e_rain_g.repeat(1);am_e_snow_g.repeat(1);am_e_des_g.repeat(1);am_e_rain_y.repeat(1);am_e_snow_y.repeat(1);am_e_des_y.repeat(1)"/>
+                  <animate xlink:href="#seconds-00-59 .onesAnim" attributeName="begin" to="0s" dur="0.001s"
+                           begin="am_e_rain_g.begin;am_e_snow_g.begin;am_e_des_g.begin;am_e_rain_y.begin;am_e_snow_y.begin;am_e_des_y.begin;
+                                  am_e_rain_g.repeat(1);am_e_snow_g.repeat(1);am_e_des_g.repeat(1);am_e_rain_y.repeat(1);am_e_snow_y.repeat(1);am_e_des_y.repeat(1)"/>
+                </svg>
+                <span class="hint">sec</span>
+              </div></div>
+            </div>
+          </div>
+
+          <div class="panelish">
+            <div class="label">Quick Controls</div>
+            <div class="rows">
+              <div class="row"><span>Play</span><label for="play" class="sw"></label></div>
+              <div class="row"><span>Pit</span><label for="pit" class="btn warn small">⛽ PIT</label></div>
+              <div class="row"><span>Flag</span>
+                <div class="chips">
+                  <label class="chip" for="flag-green">Green</label>
+                  <label class="chip" for="flag-yellow">Yellow</label>
+                  <label class="chip" for="flag-red">Red</label>
+                </div>
+              </div>
+              <div class="row"><span>Speed</span><div class="chips">
+                <label for="spd-slow" class="chip">Slow</label>
+                <label for="spd-norm" class="chip">Normal</label>
+                <label for="spd-fast" class="chip">Fast</label>
+              </div></div>
+            </div>
+          </div>
         </aside>
       </div>
     </section>
 
-    <!-- INTRO / SUMMARY (explicitly meeting the Intro Page requirement) -->
-    <section class="card" aria-labelledby="intro-h" style="grid-column: 1 / -1">
-      <h2 id="intro-h">Project Summary (Intro Page)</h2>
-      <div class="content intro-grid">
-        <section class="intro-meta" aria-labelledby="meta-h">
-          <h3 id="meta-h" class="h3">Metadata</h3>
-          <dl class="meta">
-            <div><dt>Leader</dt><dd>Vignesh Ajith Nair</dd></div>
-            <div><dt>Project Title</dt><dd>Racing HUD + Lap Replay (CSS-only)</dd></div>
-            <div><dt>Description</dt><dd>Single-page racing interface demonstrating pure CSS motion: car path, flags, pit, splits.</dd></div>
-            <div><dt>Team &amp; Roles</dt><dd>Vignesh Ajith Nair — Architect · Animations · Design</dd></div>
-          </dl>
-        </section>
+    <!-- Podium -->
+    <section class="panel podium" id="podium">
+      <h2>Podium</h2>
 
-        <section class="intro-lists" aria-labelledby="features-h">
-          <h3 id="features-h" class="h3">Features Implemented</h3>
-          <div class="summary">
-            <b>Core (Topic: Racing HUD + Lap Replay)</b>
-            <ul class="bullets">
-              <li>Car path animation using <code>@keyframes</code> + <code>transform</code></li>
-              <li>Speedometer needle rotation with easing</li>
-              <li>Flag states (green/yellow/red) alter speed &amp; visuals</li>
-            </ul>
+      <div class="podium-wrap card">
+        <div class="stage-bg">
+          <div class="checker"></div>
+          <div class="spot s1"></div><div class="spot s2"></div><div class="spot s3"></div>
+        </div>
+
+        <div class="pod-grid">
+          <!-- 2nd -->
+          <div class="step step2">
+            <div class="plinth silver"><span>2</span>
+              <a class="avatar-link" href="#pop-a2" aria-label="Open photo of 2nd place">
+                <div class="avatar a2"></div>
+              </a>
+              <div class="name" contenteditable spellcheck="false" data-placeholder="Runner-up">Runner-up</div>
+            </div>
           </div>
-          <div class="summary">
-            <b>Stretch (2+)</b>
-            <ul class="bullets">
-              <li>Weather overlay — CSS rain effect</li>
-              <li>Pit stop sequence — panels slide in/out &amp; pause</li>
-              <li>Split times panel — slide-in leaderboard</li>
-              <li>Accessibility: <code>@media (prefers-reduced-motion)</code></li>
-            </ul>
+
+          <!-- 1st -->
+          <div class="step step1">
+            <div class="plinth gold shine"><span>1</span>
+              <a class="avatar-link" href="#pop-a1" aria-label="Open photo of winner">
+                <div class="avatar a1"></div>
+              </a>
+              <div class="name big" contenteditable spellcheck="false" data-placeholder="Winner">Winner</div>
+              <div class="trophy">🏆</div>
+            </div>
           </div>
-        </section>
 
-        <section class="kanban-summary card-lite" aria-labelledby="kanban-h">
-          <h3 id="kanban-h" class="h3">Kanban Summary</h3>
-          <ul class="bullets">
-            <li>Board: Backlog → In Progress → Review → Done; WIP limit 2.</li>
-            <li>Daily stand-ups; blockers logged (e.g., timing conflicts, track easing).</li>
-            <li>Benefits: faster feedback on motion timings; clearer ownership; fewer merge conflicts.</li>
-          </ul>
-        </section>
-
-        <section class="howto card-lite" aria-labelledby="howto-h">
-          <h3 id="howto-h" class="h3">How to Demo (10–15 min)</h3>
-          <ol class="bullets">
-            <li>Explain Intro/requirements; show Core vs Stretch on this page.</li>
-            <li>Switch flags (Green/Yellow/Red) and describe effects.</li>
-            <li>Toggle Rain; then Pit to show pause + panels.</li>
-            <li>Open Splits; narrate lap/sector times.</li>
-            <li>Call out reduced-motion support for accessibility.</li>
-          </ol>
-        </section>
+          <!-- 3rd -->
+          <div class="step step3">
+            <div class="plinth bronze"><span>3</span>
+              <a class="avatar-link" href="#pop-a3" aria-label="Open photo of 3rd place">
+                <div class="avatar a3"></div>
+              </a>
+              <div class="name" contenteditable spellcheck="false" data-placeholder="Third Place">Third Place</div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer>
-    Built with semantic HTML + modern CSS (Grid, custom properties, keyframes). No JavaScript.
-  </footer>
+  <!-- PIT MODAL (toggled by ⛽ PIT) -->
+  <div class="pit-modal" aria-modal="true" role="dialog" aria-label="Pit Stop">
+    <div class="pit-card">
+      <div class="hd">
+        <div>
+          <div class="pit-title">PIT STOP</div>
+          <div class="pit-sub">Tyres, fuel, and minor adjustments. Toggle ⛽ PIT again to exit.</div>
+        </div>
+        <!-- Click to close -->
+        <label for="pit" class="btn-ghost btn-close">Close ✕</label>
+      </div>
+
+      <div class="pit-rows">
+        <div class="pit-row"><span>Tyres</span><strong>Soft → Medium</strong></div>
+        <div class="pit-row"><span>Fuel</span><div class="gauge"><div class="bar"></div></div></div>
+        <div class="pit-row"><span>Wing</span><strong>+1° Front</strong></div>
+      </div>
+
+      <div class="pit-actions">
+        <label for="pit" class="btn-solid">Exit Box</label>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

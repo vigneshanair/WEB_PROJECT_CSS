@@ -1,229 +1,1422 @@
-/* ------------------------------
-   THEME & ACCESSIBILITY
------------------------------- */
-:root{
-  --bg:#0b1321;           /* page background */
-  --panel:#111a2b;        /* card background */
-  --ink:#eaf0f7;          /* main text */
-  --muted:#9fb1c7;        /* muted text */
-  --line:#1a2230;         /* borders */
-  --accent:#55c8ff;       /* cyan accent */
-  --accent-2:#ffd166;     /* gold accent */
-  --ok:#27c93f;           /* green flag */
-  --warn:#ffd166;         /* yellow flag */
-  --stop:#ff5f56;         /* red flag */
-  --track:#152238;        /* track color */
-  --grass:#0e1b2f;        /* off-track */
-  --shadow: 0 20px 60px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.3);
-  --radius: 18px;
+/* ===== Base ===== */
+:root{ --fg:#eaf0f7; --muted:#9fb1c7; --line:#1a2230; --accent:#55c8ff; }
+*{ box-sizing:border-box } html,body{ height:100% }
+body{ margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial; color:var(--fg);
+  background: radial-gradient(1600px 900px at 10% -10%, #0b1626 0%, #081423 60%); overflow-x:hidden }
+.vh{ position:absolute; clip:rect(0 0 0 0); clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap }
+.app{ width:100vw; min-height:100vh; display:grid; grid-template-rows:auto 1fr; gap:12px; padding:12px }
+.card{ border:1px solid var(--line); border-radius:14px; box-shadow:0 10px 50px rgba(0,0,0,.4) }
 
-  --flag:#27c93f;         /* default flag (green) */
-  --speed-mult: 1;        /* animation speed multiplier */
-  --rain-opacity: 0;      /* weather overlay */
+/* ===== Topbar/Tabs ===== */
+.topbar{ display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; padding:10px }
+.brand{ font-weight:900 }
+.tabs{ display:flex; gap:8px; flex-wrap:wrap }
+.tab{ padding:8px 12px; border:1px solid var(--line); border-radius:10px; cursor:pointer }
+html:has(#tab-intro:checked)   .tabs [for="tab-intro"],
+html:has(#tab-terrain:checked) .tabs [for="tab-terrain"],
+html:has(#tab-leader:checked)  .tabs [for="tab-leader"],
+html:has(#tab-race:checked)    .tabs [for="tab-race"],
+html:has(#tab-podium:checked)  .tabs [for="tab-podium"]{ outline:2px solid var(--accent) }
+
+.panel{ display:none; padding:12px }
+html:has(#tab-intro:checked)   .intro{ display:block }
+html:has(#tab-terrain:checked) .terrains{ display:block }
+html:has(#tab-leader:checked)  .leader{ display:block }
+html:has(#tab-race:checked)    .race{ display:block }
+html:has(#tab-podium:checked)  .podium{ display:block }
+
+.top-controls{ display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.btn{ padding:8px 12px; border:1px solid var(--line); border-radius:10px; cursor:pointer }
+.btn.warn{ outline:2px solid #ffd200 } .btn.ghost{ border-style:dashed; opacity:.9 }
+.primary::before{ content:"⏸ Running" } html:not(:has(#play:checked)) .primary::before{ content:"▶ Start" }
+
+.speed,.flags{ display:flex; gap:8px; align-items:center }
+.chip{ padding:6px 10px; border:1px solid var(--line); border-radius:999px; cursor:pointer }
+.speed .chip::after{ content: " " attr(data-mph) " mph"; color:var(--muted); font-size:11px; margin-left:6px }
+html:has(#spd-slow:checked) .speed [for="spd-slow"],
+html:has(#spd-norm:checked) .speed [for="spd-norm"],
+html:has(#spd-fast:checked) .speed [for="spd-fast"]{ outline:2px solid var(--accent) }
+
+.flag.g{ color:#8df79d } .flag.y{ color:#ffd44d } .flag.r{ color:#ff6b6b }
+html:has(#flag-green:checked)  .flags [for="flag-green"],
+html:has(#flag-yellow:checked) .flags [for="flag-yellow"],
+html:has(#flag-red:checked)    .flags [for="flag-red"]{ outline:2px solid currentColor }
+
+/* ===== Intro / Terrain / Leader ===== */
+.hero-img{ height:220px; border-radius:14px; border:1px solid var(--line);
+  background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); margin:8px 0 10px }
+.cta{ display:flex; gap:10px; flex-wrap:wrap }
+.cta-card{ padding:10px 12px; border:1px solid var(--line); border-radius:12px; cursor:pointer }
+.cta-card.accent{ outline:2px solid var(--accent) }
+
+.terrain-cards{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px }
+.tcard{ position:relative; border-radius:14px; overflow:hidden; border:1px solid var(--line); min-height:180px; background:#0c1421; cursor:pointer }
+.tcard .grid3{ position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr 1fr }
+.tcard .tile{ background-size:cover; background-position:center; filter:saturate(.95) contrast(1.05) }
+.tcard::after{ content:""; position:absolute; inset:0; background:linear-gradient(180deg, transparent 40%, rgba(0,0,0,.55)) }
+.tcard .badge{ position:absolute; left:10px; bottom:10px; padding:6px 10px; border-radius:999px; background:#0e1420b3; border:1px solid #ffffff1a; font-weight:900 }
+html:has(#terrain-rain:checked)   .tcard[data-terrain="rain"],
+html:has(#terrain-desert:checked) .tcard[data-terrain="desert"]{ outline:3px solid var(--accent) }
+
+.chips{ display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 10px }
+.pill{ display:inline-block; padding:8px 12px 8px 46px; border-radius:999px; border:1px solid var(--line); cursor:pointer; font-weight:800; position:relative }
+.pill::before{ content:""; position:absolute; left:10px; top:50%; transform:translateY(-50%); width:26px; height:26px; border-radius:999px; background:#0b0f19 center/cover no-repeat; box-shadow:0 2px 10px rgba(0,0,0,.35) }
+.pill[for="drv-lec"]::before{ background-image:url('assets/avatars/lec.jpg.png') }
+.pill[for="drv-ver"]::before{ background-image:url('assets/avatars/ver.jpg') }
+.pill[for="drv-ham"]::before{ background-image:url('assets/avatars/Ham.jpg.webp') }
+.pill[for="drv-nor"]::before{ background-image:url('assets/avatars/nor.jpg') }
+.pill[for="drv-sai"]::before{ background-image:url('assets/avatars/sai.jpg') }
+.driver-card{ padding:14px }
+.n-driver::after{ content:"LEC" }
+html:has(#drv-ver:checked) .n-driver::after{ content:"VER" }
+html:has(#drv-ham:checked) .n-driver::after{ content:"HAM" }
+html:has(#drv-nor:checked) .n-driver::after{ content:"NOR" }
+html:has(#drv-sai:checked) .n-driver::after{ content:"SAI" }
+
+/* ===== Race layout ===== */
+.layout{ display:grid; grid-template-columns:1.35fr .65fr; gap:12px; min-height:580px }
+.scene{ position:relative; min-height:580px; padding:8px; overflow:hidden }
+.side{ padding:10px; display:grid; gap:12px }
+.wrap{ position:absolute; inset:8px; border-radius:12px; overflow:hidden; background:#07121f; border:1px solid var(--line); box-shadow:0 8px 40px rgba(0,0,0,.5); display:none }
+html:has(#terrain-rain:checked)   .rain-wrap{ display:block }
+html:has(#terrain-snow:checked)   .snow-wrap{ display:block }
+html:has(#terrain-desert:checked) .desert-wrap{ display:block }
+html:has(#terrain-rain:checked)   .app{ --accent:#55c8ff }
+html:has(#terrain-snow:checked)   .app{ --accent:#bfe6ff }
+html:has(#terrain-desert:checked) .app{ --accent:#f4c06b }
+
+/* Track visuals */
+.svg{ width:100%; height:100%; min-height:520px; display:block }
+.lane{ fill:none; stroke:#6f92ff; stroke-width:18; stroke-linecap:round; stroke-linejoin:round; opacity:.7 }
+.snow-wrap   .lane{ stroke:#dff2ff } .desert-wrap .lane{ stroke:#f3e2c3 }
+.pit-box{ fill:#ffcf4d66; stroke:#ffcf4d; stroke-width:2 }
+
+/* ===== Weather FX (subtle) ===== */
+.overlay{ position:absolute; inset:0; pointer-events:none }
+.overlay.rain::before,
+.overlay.rain::after{
+  content:""; position:absolute; inset:-50% 0 0 0; opacity:.22; mix-blend-mode:screen;
+  background-image: repeating-linear-gradient(200deg, #7fd1ff 0 1px, transparent 1px 22px);
+  animation: rainFall 1s linear infinite;
+}
+.overlay.rain::after{ opacity:.35; animation-duration:.8s; background-image: repeating-linear-gradient(200deg, #bfe6ff 0 1px, transparent 1px 18px) }
+@keyframes rainFall{ to{ transform: translateY(50%) translateX(-5%) } }
+
+.overlay.snow::before,
+.overlay.snow::after{
+  content:""; position:absolute; inset:-40% 0 0 0; mix-blend-mode:screen;
+  background-image:
+    radial-gradient(#fff 0 1.2px, transparent 1.2px),
+    radial-gradient(#fff 0 1.2px, transparent 1.2px),
+    radial-gradient(#fff 0 1.2px, transparent 1.2px);
+  background-size: 6px 6px, 8px 8px, 10px 10px;
+  background-position: 0 0, 30px -20px, -25px 10px;
+  opacity:.5; animation: snowDrift 10s linear infinite;
+}
+.overlay.snow::after{ opacity:.8; animation-duration:7s; filter:blur(.3px) }
+@keyframes snowDrift{ to{ transform: translateY(40%) translateX(-5%) } }
+
+/* ===== Flag overlay ===== */
+.flag-overlay{ position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen; opacity:.3; transition:background-color .4s ease, opacity .4s ease }
+html:has(#flag-green:checked)  .flag-overlay{ background:#00ff6a; animation:greenPulse 3s ease-in-out infinite }
+html:has(#flag-yellow:checked) .flag-overlay{ background:#ffd200; animation:yellowPulse 1.6s ease-in-out infinite }
+html:has(#flag-red:checked)    .flag-overlay{ background:#ff3b3b; animation:redFlash .9s steps(2,end) infinite; opacity:.45 }
+@keyframes greenPulse{ 0%,100%{opacity:.14} 50%{opacity:.28} }
+@keyframes yellowPulse{ 0%,100%{opacity:.14} 50%{opacity:.36} }
+@keyframes redFlash{ 0%{opacity:.18} 50%{opacity:.55} 100%{opacity:.18} }
+.n-flag::after{ content:"Green" }
+html:has(#flag-yellow:checked) .n-flag::after{ content:"Yellow" }
+html:has(#flag-red:checked)    .n-flag::after{ content:"Red" }
+
+/* ===== Car visibility by flag ===== */
+html:has(#flag-green:checked)  .car.yel{ display:none }
+html:has(#flag-yellow:checked) .car.main{ display:none }
+html:has(#flag-yellow:checked) .car.yel{ display:inline }
+html:has(#flag-red:checked)    .car{ display:none }
+/* Pause CSS animated cars on red */
+/* Keep them visible on red; they will not be hidden anymore */
+html:has(#flag-red:checked) .car{ opacity:1 }
+
+/* ===== PIT: car A dives to the yellow box and stops ===== */
+.pit-approach{ position:absolute; width:32px; height:16px; transform-origin:50% 50%; opacity:0; }
+.pit-approach .pitcar-svg{ display:block; filter:drop-shadow(0 2px 6px rgba(0,0,0,.45)) }
+html:has(#pit:checked) .pit-approach{ opacity:1 }
+html:has(#pit:checked) .rain-wrap   .pit-approach{ animation: driveRainPit 3s ease forwards }
+html:has(#pit:checked) .snow-wrap   .pit-approach{ animation: driveSnowPit 3s ease forwards }
+html:has(#pit:checked) .desert-wrap .pit-approach{ animation: driveDesertPit 3s ease forwards }
+/* hide moving car A while pitting */
+html:has(#pit:checked) .car.a{ display:none }
+
+@keyframes driveRainPit{
+  0%   { transform: translate(72.2% , 23.4%) rotate(120deg) }
+  25%  { transform: translate(73.2% , 28.2%) rotate(140deg) }
+  70%  { transform: translate(74.0% , 36.0%) rotate(175deg) }
+  100% { transform: translate(74.0% , 36.0%) rotate(175deg) }
+}
+@keyframes driveSnowPit{
+  0%   { transform: translate(58.0% , 24.0%) rotate(92deg) }
+  25%  { transform: translate(60.0% , 30.0%) rotate(110deg) }
+  70%  { transform: translate(62.0% , 38.5%) rotate(135deg) }
+  100% { transform: translate(62.0% , 38.5%) rotate(135deg) }
+}
+@keyframes driveDesertPit{
+  0%   { transform: translate(76.5% , 27.0%) rotate(112deg) }
+  25%  { transform: translate(73.6% , 29.6%) rotate(128deg) }
+  70%  { transform: translate(70.0% , 39.0%) rotate(165deg) }
+  100% { transform: translate(70.0% , 39.0%) rotate(165deg) }
 }
 
-/* Respect reduced motion (accessibility) */
-@media (prefers-reduced-motion: reduce){
-  :root{ --speed-mult: 0 }
-  *{ animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition: none !important }
-  .rain{ opacity:.1 !important }
-  .needle{ transform: translate(-50%, -100%) rotate(40deg) !important } /* static mid */
+/* ===== Speedometer (small analog) ===== */
+.mph-gauge .needle{ display:none }
+html:has(#flag-red:checked)    .mph-gauge .needle.n-red{ display:inline }
+html:has(#flag-green:checked):has(#spd-slow:checked) .mph-gauge .needle.g.slow{ display:inline }
+html:has(#flag-green:checked):has(#spd-norm:checked) .mph-gauge .needle.g.norm{ display:inline }
+html:has(#flag-green:checked):has(#spd-fast:checked) .mph-gauge .needle.g.fast{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-slow:checked) .mph-gauge .needle.y.slow{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-norm:checked) .mph-gauge .needle.y.norm{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-fast:checked) .mph-gauge .needle.y.fast{ display:inline }
+
+.analog-gauge{ padding:6px 6px 12px; border:1px solid var(--line); border-radius:12px; background:#0e1420 }
+.mph-gauge{ width:100%; height:auto; display:block }
+.analog-gauge .mph-readout{ margin-top:6px; text-align:center; font-weight:900; color:var(--accent) }
+/* mph text */
+html:has(#flag-green:checked):has(#spd-slow:checked)  .mph-val::after{ content:"40 mph" }
+html:has(#flag-green:checked):has(#spd-norm:checked)  .mph-val::after{ content:"120 mph" }
+html:has(#flag-green:checked):has(#spd-fast:checked)  .mph-val::after{ content:"160 mph" }
+html:has(#flag-yellow:checked):has(#spd-slow:checked) .mph-val::after{ content:"28 mph" }
+html:has(#flag-yellow:checked):has(#spd-norm:checked) .mph-val::after{ content:"84 mph" }
+html:has(#flag-yellow:checked):has(#spd-fast:checked) .mph-val::after{ content:"112 mph" }
+html:has(#flag-red:checked)                             .mph-val::after{ content:"0 mph" }
+
+/* ===== Tiny meters (38×38) ===== */
+.meters{ display:flex; align-items:center; gap:8px; margin-left:6px }
+.meter{ width:38px; height:38px; display:block }
+.meter .track{ stroke:#b5b9c1 }
+.meter .prog{ stroke:var(--accent); transform:rotate(-90deg); transform-origin:50% 50%;
+  animation-play-state: paused }
+.meter .prog.tm{ animation: sweep60 60s linear infinite }
+.meter .prog.lp{ animation: sweepLap var(--lap-dur,10s) linear infinite }
+@keyframes sweep60{ from{ stroke-dashoffset:100 } to{ stroke-dashoffset:0 } }
+@keyframes sweepLap{ from{ stroke-dashoffset:100 } to{ stroke-dashoffset:0 } }
+/* play/pause via Start/Stop; Red halts */
+html:has(#play:checked) .meter .prog{ animation-play-state: running }
+html:has(#flag-red:checked) .meter .prog{ animation-play-state: paused }
+
+/* Lap duration variable (matches Car A durations) */
+html:has(#flag-green:checked):has(#spd-slow:checked)  .app{ --lap-dur:14s }
+html:has(#flag-green:checked):has(#spd-norm:checked)  .app{ --lap-dur:10s }
+html:has(#flag-green:checked):has(#spd-fast:checked)  .app{ --lap-dur:7s }
+html:has(#flag-yellow:checked):has(#spd-slow:checked) .app{ --lap-dur:21s }
+html:has(#flag-yellow:checked):has(#spd-norm:checked) .app{ --lap-dur:15s }
+html:has(#flag-yellow:checked):has(#spd-fast:checked) .app{ --lap-dur:10.5s }
+
+/* Lap-time label text */
+html:has(#flag-green:checked):has(#spd-slow:checked)  .lt-val::after{ content:"14.0 s" }
+html:has(#flag-green:checked):has(#spd-norm:checked)  .lt-val::after{ content:"10.0 s" }
+html:has(#flag-green:checked):has(#spd-fast:checked)  .lt-val::after{ content:"7.0 s" }
+html:has(#flag-yellow:checked):has(#spd-slow:checked) .lt-val::after{ content:"21.0 s" }
+html:has(#flag-yellow:checked):has(#spd-norm:checked) .lt-val::after{ content:"15.0 s" }
+html:has(#flag-yellow:checked):has(#spd-fast:checked) .lt-val::after{ content:"10.5 s" }
+html:has(#flag-red:checked) .lt-val::after{ content:"—" }
+
+.mini-labels{ display:flex; flex-direction:column; gap:2px; line-height:1 }
+.mini-labels .lbl{ color:#9fb1c7 }
+
+/* ===== Lap counter visibility (speed + flag) ===== */
+.lapgroup,.lap-static{ display:none }
+html:has(#flag-green:checked):has(#spd-slow:checked)  .lapgroup.g-slow{ display:inline }
+html:has(#flag-green:checked):has(#spd-norm:checked)  .lapgroup.g-norm{ display:inline }
+html:has(#flag-green:checked):has(#spd-fast:checked)  .lapgroup.g-fast{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-slow:checked) .lapgroup.y-slow{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-norm:checked) .lapgroup.y-norm{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-fast:checked) .lapgroup.y-fast{ display:inline }
+html:has(#flag-red:checked) .lap-static{ display:inline }
+
+/* ===== HUD ===== */
+.hud-strip{ position:absolute; left:16px; bottom:16px; display:flex; gap:18px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:#0e1420cc; font-size:15px }
+.code{ font-weight:900 }
+.n-speed::after{ content:"Normal · 120 mph" } 
+html:has(#spd-slow:checked) .n-speed::after{ content:"Slow · 40 mph" }
+html:has(#spd-fast:checked) .n-speed::after{ content:"Fast · 160 mph" }
+.n-pit::after{ content:"OFF" } html:has(#pit:checked) .n-pit::after{ content:"ON" }
+.small{ font-size:12px; color:#9fb1c7 }
+
+/* === PIT: show a dedicated pit-entry car and hide moving Car A while pitting === */
+.pit-approach{ position:absolute; width:32px; height:16px; transform-origin:50% 50%; opacity:0 }
+.pit-approach .pitcar-svg{ display:block; filter:drop-shadow(0 2px 6px rgba(0,0,0,.45)) }
+
+/* when PIT is on, drive the small pit car into the yellow rectangle and hold */
+#pit:checked ~ .app .pit-approach{ opacity:1 }
+#pit:checked ~ .app .rain-wrap   .pit-approach{ animation: driveRainPit 3s ease forwards }
+#pit:checked ~ .app .snow-wrap   .pit-approach{ animation: driveSnowPit 3s ease forwards }
+#pit:checked ~ .app .desert-wrap .pit-approach{ animation: driveDesertPit 3s ease forwards }
+
+/* hide the animated “track” versions of Car A while pitting */
+#pit:checked ~ .app .car.a{ display:none }
+
+/* keyframes go to the center of each yellow rect (already drawn in your SVGs) */
+@keyframes driveRainPit{
+  0%   { transform: translate(72.2% , 23.4%) rotate(120deg) }
+  25%  { transform: translate(73.2% , 28.2%) rotate(140deg) }
+  70%  { transform: translate(74.0% , 36.0%) rotate(175deg) }
+  100% { transform: translate(74.0% , 36.0%) rotate(175deg) }
+}
+@keyframes driveSnowPit{
+  0%   { transform: translate(58.0% , 24.0%) rotate(92deg) }
+  25%  { transform: translate(60.0% , 30.0%) rotate(110deg) }
+  70%  { transform: translate(62.0% , 38.5%) rotate(135deg) }
+  100% { transform: translate(62.0% , 38.5%) rotate(135deg) }
+}
+@keyframes driveDesertPit{
+  0%   { transform: translate(76.5% , 27.0%) rotate(112deg) }
+  25%  { transform: translate(73.6% , 29.6%) rotate(128deg) }
+  70%  { transform: translate(70.0% , 39.0%) rotate(165deg) }
+  100% { transform: translate(70.0% , 39.0%) rotate(165deg) }
 }
 
-*{ box-sizing:border-box }
-html,body{ height:100% }
-body{
-  margin:0; background:radial-gradient(1200px 600px at 70% -10%, #1d2c4b 10%, var(--bg) 55%);
-  color:var(--ink); font:16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial;
+/* === Exactly ONE red Car A visible, matching current SPEED & FLAG === */
+/* Works only when PIT is OFF (during PIT the moving A is hidden). */
+
+/* GREEN flag: hide all A.main, then show the chosen speed */
+html:not(:has(#pit:checked)):has(#flag-green:checked) .car.a.main { display:none !important; }
+html:not(:has(#pit:checked)):has(#flag-green:checked):has(#spd-slow:checked) .car.a.slow.main   { display:inline !important; }
+html:not(:has(#pit:checked)):has(#flag-green:checked):has(#spd-norm:checked) .car.a.normal.main { display:inline !important; }
+html:not(:has(#pit:checked)):has(#flag-green:checked):has(#spd-fast:checked) .car.a.fast.main   { display:inline !important; }
+
+/* YELLOW flag: hide all A.yel, then show the chosen speed */
+html:not(:has(#pit:checked)):has(#flag-yellow:checked) .car.a.yel { display:none !important; }
+html:not(:has(#pit:checked)):has(#flag-yellow:checked):has(#spd-slow:checked) .car.a.slow.yel   { display:inline !important; }
+html:not(:has(#pit:checked)):has(#flag-yellow:checked):has(#spd-norm:checked) .car.a.normal.yel { display:inline !important; }
+html:not(:has(#pit:checked)):has(#flag-yellow:checked):has(#spd-fast:checked) .car.a.fast.yel   { display:inline !important; }
+
+/* Red flag rule you already have still hides all .car, so no extra line needed here. */
+/* =========================
+   PIT FIX — animate with left/top so it always moves into the yellow box
+   ========================= */
+
+/* During PIT: hide all track-looping Car A variants so only the pit-entry car is visible */
+html:has(#pit:checked) .car.a { display: none !important; }
+
+/* Pit-entry car base */
+.pit-approach{
+  position:absolute; width:32px; height:16px; left:0; top:0;
+  opacity:0; z-index:5; transform-origin:50% 50%;
+  animation: none; /* important: so re-checking PIT restarts the motion */
 }
-a{ color:var(--accent) }
+.pit-approach .pitcar-svg{ display:block; filter:drop-shadow(0 2px 6px rgba(0,0,0,.45)) }
 
-/* ------------------------------
-   LAYOUT
------------------------------- */
-header{
-  display:flex; align-items:center; gap:16px; padding:18px 22px; position:sticky; top:0; z-index:50;
-  background:linear-gradient(180deg, rgba(11,19,33,.95), rgba(11,19,33,.80)); border-bottom:1px solid var(--line);
-  backdrop-filter: blur(8px);
+/* Show pit car while PIT is checked */
+html:has(#pit:checked) .pit-approach{ opacity:1 }
+
+/* Trigger the correct motion per terrain (uses left/top + rotate) */
+html:has(#pit:checked) .rain-wrap   .pit-approach{ animation: pitMoveRain   3s ease forwards }
+html:has(#pit:checked) .snow-wrap   .pit-approach{ animation: pitMoveSnow   3s ease forwards }
+html:has(#pit:checked) .desert-wrap .pit-approach{ animation: pitMoveDesert 3s ease forwards }
+
+/* Keyframes end exactly at the center of your <rect class="pit-box"> for each terrain */
+@keyframes pitMoveRain{
+  0%   { left:72.2%; top:23.4%; transform: rotate(120deg) }
+  25%  { left:73.2%; top:28.2%; transform: rotate(140deg) }
+  70%  { left:74.0%; top:36.0%; transform: rotate(175deg) }
+  100% { left:74.0%; top:36.0%; transform: rotate(175deg) }
 }
-.brand{ font-weight:700; letter-spacing:.3px }
-nav{ margin-left:auto; display:flex; gap:10px; flex-wrap:wrap }
-.btn{
-  padding:8px 12px; border:1px solid var(--line); border-radius:999px; text-decoration:none; color:var(--ink);
-  background:rgba(255,255,255,.03); display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+@keyframes pitMoveSnow{
+  0%   { left:58.0%; top:24.0%; transform: rotate(92deg) }
+  25%  { left:60.0%; top:30.0%; transform: rotate(110deg) }
+  70%  { left:62.0%; top:38.5%; transform: rotate(135deg) }
+  100% { left:62.0%; top:38.5%; transform: rotate(135deg) }
 }
-.dot{ width:10px; height:10px; border-radius:50% }
-.g{ background:var(--ok) } .y{ background:var(--warn) } .r{ background:var(--stop) }
-
-main{ padding:24px; display:grid; gap:24px; grid-template-columns: 1.2fr .8fr }
-@media (max-width: 960px){ main{ grid-template-columns: 1fr } }
-
-.card{
-  background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01)); border:1px solid var(--line);
-  border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden
+@keyframes pitMoveDesert{
+  0%   { left:76.5%; top:27.0%; transform: rotate(112deg) }
+  25%  { left:73.6%; top:29.6%; transform: rotate(128deg) }
+  70%  { left:70.0%; top:39.0%; transform: rotate(165deg) }
+  100% { left:70.0%; top:39.0%; transform: rotate(165deg) }
 }
-.card h2{ margin:0; padding:16px 18px; border-bottom:1px solid var(--line); font-size:18px; letter-spacing:.3px; color:var(--muted) }
-.card .content{ padding:18px }
-.card-lite{
-  border:1px dashed var(--line); border-radius:12px; background:rgba(255,255,255,.02); padding:14px
+/* =========================
+   PIT: snap & STOP in the yellow box (no animation)
+   ========================= */
+
+/* Hide the looping track versions of Car A during PIT */
+html:has(#pit:checked) .car.a { display: none !important; }
+
+/* Show the single pit-entry car */
+.pit-approach{
+  position:absolute; width:32px; height:16px;
+  left:0; top:0; opacity:0; z-index:5; transform-origin:50% 50%;
 }
+html:has(#pit:checked) .pit-approach{ opacity:1 }
 
-.h3{ margin:0 0 8px; font-size:16px; color:var(--muted) }
+/* IMPORTANT: kill any previous pit animations */
+html:has(#pit:checked) .pit-approach{ animation: none !important; }
 
-.muted{ color:var(--muted) }
-.vh{ position:absolute; left:-9999px } /* hide inputs */
+/* Put the car exactly at the center of each terrain's pit-box and keep it there */
+html:has(#pit:checked) .rain-wrap   .pit-approach{ left:74%; top:38.333%; transform: rotate(175deg); }
+html:has(#pit:checked) .snow-wrap   .pit-approach{ left:62%; top:38.667%; transform: rotate(135deg); }
+html:has(#pit:checked) .desert-wrap .pit-approach{ left:70%; top:39%;     transform: rotate(165deg); }
 
-/* ------------------------------
-   CONTROLS → CSS variables
------------------------------- */
-#flag-green:checked ~ main{ --flag: var(--ok);   --speed-mult: 1 }
-#flag-yellow:checked ~ main{ --flag: var(--warn); --speed-mult: .6 }
-#flag-red:checked   ~ main{ --flag: var(--stop); --speed-mult: 0 }
+/* ===== Intro 2.0 — racing homepage look ===== */
+.intro { padding: 0 } /* panel spacing is inside the card now */
 
-/* Weather */
-#wx-rain:checked ~ main{ --rain-opacity: .8 }
-
-/* Pit */
-#pit:checked ~ main{ --speed-mult: 0 }
-
-/* Splits panel toggle */
-#splits:checked ~ main .splits{ transform: translateY(0) }
-
-/* ------------------------------
-   TRACK & CAR ANIMATIONS
------------------------------- */
-.track-wrap{
-  position:relative; aspect-ratio: 16/9; background:linear-gradient(180deg, var(--grass), #0a1628);
-  border:1px solid var(--line)
-}
-.track{
-  position:absolute; inset:3%; border-radius:40px; background:var(--track);
-  box-shadow: inset 0 0 0 22px #0a1322, inset 0 0 0 26px #333a, 0 0 0 1px #0008;
-  overflow:hidden
-}
-.lane{ position:absolute; inset:60px; border-radius:30px; border:2px dashed rgba(255,255,255,.15) }
-
-/* Start/Finish */
-.sf{ position:absolute; left:50%; top:6%; width:48px; height:12px; transform:translateX(-50%); background:
-  repeating-linear-gradient(90deg,#fff 0 6px, #000 6px 12px); filter:contrast(.9) }
-
-/* Car */
-.car{
-  position:absolute; width:26px; height:14px; border-radius:6px; background:linear-gradient(90deg, #c4e7ff, #7fd3ff);
-  box-shadow:0 2px 8px rgba(0,0,0,.6), 0 0 20px rgba(85,200,255,.45);
-  outline: 2px solid rgba(255,255,255,.25)
-}
-
-/* Core path animation using translate() (+ rotate for orientation) */
-@keyframes lap {
-  0%   { transform: translate(50%, 0%) rotate(90deg) }
-  12%  { transform: translate(80%, 10%) rotate(130deg) }
-  25%  { transform: translate(92%, 40%) rotate(180deg) }
-  38%  { transform: translate(80%, 75%) rotate(220deg) }
-  50%  { transform: translate(50%, 90%) rotate(270deg) }
-  62%  { transform: translate(20%, 75%) rotate(320deg) }
-  75%  { transform: translate(6%, 40%) rotate(0deg) }
-  88%  { transform: translate(20%, 10%) rotate(40deg) }
-  100% { transform: translate(50%, 0%) rotate(90deg) }
-}
-.car-1{ animation: lap calc(16s / max(var(--speed-mult), .0001)) linear infinite }
-
-/* Pit lane panel */
-.pit-box{
-  position:absolute; left:6%; right:6%; bottom:6%; height:160px; border-radius:16px;
-  border:1px solid rgba(255,255,255,.15);
-  background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
-  transform: translateY(120%); transition: transform .6s ease
-}
-#pit:checked ~ main .pit-box{ transform: translateY(0) }
-.pill{
-  display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border:1px dashed var(--line);
-  border-radius:999px; color:var(--muted)
-}
-.pit-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:10px }
-@media (max-width:700px){ .pit-grid{ grid-template-columns: 1fr } }
-
-/* Rain overlay */
-.rain{ pointer-events:none; position:absolute; inset:0; opacity:var(--rain-opacity);
-  background-image: repeating-linear-gradient(120deg, rgba(255,255,255,.08) 0 2px, transparent 2px 12px);
-  animation: rain 800ms linear infinite; mix-blend-mode: overlay }
-@keyframes rain{ to { background-position: 100px 400px } }
-
-/* ------------------------------
-   SPEEDOMETER
------------------------------- */
-.hud{ display:grid; grid-template-columns: 1fr 1fr; gap:18px }
-@media (max-width:1000px){ .hud{ grid-template-columns: 1fr } }
-
-.speedo{
-  aspect-ratio: 1/1; background: radial-gradient(40% 40% at 50% 50%, #0c1728, #0a1523);
-  border:1px solid var(--line); border-radius:var(--radius); position:relative
-}
-.speedo .face{ position:absolute; inset:10%; border-radius:50%; border:1px dashed rgba(255,255,255,.18) }
-.speedo .ticks{ position:absolute; inset:16%; opacity:.75 }
-.speedo .ticks i{ position:absolute; left:50%; top:50%; width:2px; height:10%; background:#dce7f5; transform-origin:50% 100% }
-/* 12 ticks */
-.speedo .ticks i:nth-child(1){ transform:rotate(-60deg) translateY(-180%) }
-.speedo .ticks i:nth-child(2){ transform:rotate(-40deg) translateY(-180%) }
-.speedo .ticks i:nth-child(3){ transform:rotate(-20deg) translateY(-180%) }
-.speedo .ticks i:nth-child(4){ transform:rotate(0deg) translateY(-180%) }
-.speedo .ticks i:nth-child(5){ transform:rotate(20deg) translateY(-180%) }
-speedo .ticks i:nth-child(6){ transform:rotate(40deg) translateY(-180%) }
-.speedo .ticks i:nth-child(7){ transform:rotate(60deg) translateY(-180%) }
-.speedo .ticks i:nth-child(8){ transform:rotate(80deg) translateY(-180%) }
-.speedo .ticks i:nth-child(9){ transform:rotate(100deg) translateY(-180%) }
-.speedo .ticks i:nth-child(10){ transform:rotate(120deg) translateY(-180%) }
-.speedo .ticks i:nth-child(11){ transform:rotate(140deg) translateY(-180%) }
-.speedo .ticks i:nth-child(12){ transform:rotate(160deg) translateY(-180%) }
-
-.needle{
-  position:absolute; left:50%; top:50%; width:2px; height:38%; background:var(--accent); transform-origin:50% 100%; border-radius:2px;
-  animation: rev calc(2.6s / max(var(--speed-mult), .0001)) cubic-bezier(.22,.61,.36,1) infinite alternate
-}
-@keyframes rev{ from{ transform: translate(-50%, -100%) rotate(-40deg) } to { transform: translate(-50%, -100%) rotate(140deg) } }
-
-.flag{
-  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:var(--flag);
-  filter: drop-shadow(0 8px 30px rgba(0,0,0,.4));
-  width:80%; height:80%; opacity:.09; border-radius:50%
-}
-.readout{
-  position:absolute; left:50%; bottom:14%; transform:translateX(-50%); font-weight:700; letter-spacing:.6px;
-  color:#f6fbff; text-shadow:0 1px 0 #000; font-variant-numeric: tabular-nums
+.intro-wrap{
+  position:relative; overflow:hidden; border-radius:14px;
+  padding:28px; background:
+    radial-gradient(1200px 700px at -10% -30%, rgba(85,200,255,.20), transparent 60%),
+    radial-gradient(1000px 600px at 110% 120%, rgba(255,210,0,.10), transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+  isolation:isolate;
 }
 
-/* ------------------------------
-   SPLITS / LEADERBOARD PANEL
------------------------------- */
-.splits{
-  background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01)); border:1px solid var(--line);
-  border-radius:var(--radius); padding:12px; transform: translateY(120%); transition: transform .5s ease
+/* animated checker ribbon */
+.checker-tape{
+  position:absolute; left:-10%; right:-10%; top:-18px; height:38px; z-index:0;
+  transform: rotate(-3deg);
+  background:
+    repeating-linear-gradient(135deg,
+      #0b1524 0 18px, #0b1524 18px 36px),
+    linear-gradient(180deg, transparent, rgba(0,0,0,.2));
+  border-top:1px solid #162033; border-bottom:1px solid #162033;
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%);
 }
-.splits table{ width:100%; border-collapse:collapse; font-variant-numeric: tabular-nums }
-.splits th, .splits td{ padding:10px 8px; border-bottom:1px solid var(--line); text-align:left }
-.splits tr:hover td{ background:rgba(255,255,255,.03) }
-
-/* ------------------------------
-   INTRO / SUMMARY & KANBAN
------------------------------- */
-.intro-grid{
-  display:grid; grid-template-columns: 1.1fr 1fr; gap:18px
+.tape-track{
+  position:absolute; inset:0; display:flex; gap:40px; align-items:center;
+  font:700 12px/1 system-ui,Segoe UI,Roboto,Arial; color:#eaf0f7cc; text-transform:uppercase;
+  letter-spacing:.18em; white-space:nowrap;
+  animation: tapeScroll 20s linear infinite;
 }
-@media (max-width: 1000px){ .intro-grid{ grid-template-columns: 1fr } }
-
-.intro-meta .meta{ display:grid; gap:10px }
-.meta dt{ font-weight:800; opacity:.85 }
-.meta dd{ margin:0 }
-
-.summary{
-  background: conic-gradient(from 180deg at 100% 0%, rgba(85,200,255,.08), rgba(255,209,102,.06), rgba(85,200,255,.08));
-  border:1px solid var(--line); border-radius:var(--radius); padding:16px; display:grid; gap:6px
+.tape-track span{ opacity:.8 }
+@keyframes tapeScroll{
+  0%{ transform:translateX(0) } 100%{ transform:translateX(-50%) }
 }
-.summary b{ color:var(--accent-2) }
-.bullets{ margin:0; padding-left:18px }
-.bullets li{ margin:6px 0 }
 
-/* ------------------------------
-   FOOTER
------------------------------- */
-footer{ color:var(--muted); text-align:center; padding:24px }
+/* layout */
+.intro-grid{ position:relative; z-index:1; display:grid; grid-template-columns:1.1fr .9fr; gap:28px; align-items:center }
+@media (max-width: 920px){ .intro-grid{ grid-template-columns:1fr; gap:20px } }
+
+/* left */
+.eyebrow{
+  display:inline-block; padding:6px 10px; border:1px solid var(--line); border-radius:999px;
+  font:700 12px/1 system-ui,Segoe UI,Roboto,Arial; letter-spacing:.16em; color:#9fb1c7; opacity:.9
+}
+.hero-title{
+  margin:10px 0 6px; line-height:1;
+  font-weight:900; font-size: clamp(36px, 5.6vw, 64px);
+  letter-spacing:.02em;
+}
+.hero-title span{
+  background: linear-gradient(90deg, #fff, var(--accent) 80%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+.hero-title em{ font-style:normal; color:#fff; text-shadow:0 6px 40px rgba(85,200,255,.25) }
+.hero-sub{ color:#c7d4e8; margin:10px 0 18px; max-width:56ch }
+
+.cta-row{ display:flex; gap:10px; flex-wrap:wrap }
+.cta-btn{
+  cursor:pointer; border-radius:12px; border:1px solid var(--line);
+  padding:12px 14px; font-weight:800; background:#0b1322; transition:transform .15s ease, box-shadow .15s ease;
+}
+.cta-btn:hover{ transform:translateY(-1px); box-shadow:0 8px 30px rgba(0,0,0,.35) }
+.cta-btn.accent{ outline:2px solid var(--accent) }
+.cta-btn.ghost{ border-style:dashed; opacity:.9 }
+
+/* mini stat cards */
+.mini-stats{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px }
+.mini-card{
+  min-width:88px; padding:10px 12px; border-radius:12px; border:1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+}
+.mini-num{ font-weight:900; font-size:22px }
+.mini-label{ color:#9fb1c7; font-size:12px }
+
+/* right hero art */
+.hero-art{ position:relative; min-height:280px }
+.glow-ring{
+  position:absolute; inset:-20px -30px -20px -30px; filter: blur(42px);
+  background:
+    radial-gradient(700px 400px at 70% 50%, color-mix(in oklab, var(--accent) 70%, #ffffff) 0%, transparent 60%),
+    radial-gradient(500px 260px at 40% 30%, rgba(255,255,255,.25) 0%, transparent 60%);
+  opacity:.45; z-index:0;
+}
+.speedlines{
+  position:absolute; inset:0; mask: linear-gradient(180deg, transparent 0%, black 25% 75%, transparent 100%);
+  background:
+    repeating-linear-gradient(100deg,
+      rgba(255,255,255,.12) 0 2px, transparent 2px 12px);
+  transform: translateX(0);
+  animation: speedSweep 4s linear infinite;
+  opacity:.35; z-index:0;
+}
+@keyframes speedSweep{ 0%{transform:translateX(0)} 100%{transform:translateX(-140px)} }
+
+.track-chip{
+  position:relative; z-index:1; border-radius:16px; padding:14px;
+  background: linear-gradient(180deg, rgba(11,19,34,.85), rgba(8,16,29,.85));
+  border:1px solid #162033; box-shadow: 0 20px 60px rgba(0,0,0,.45);
+}
+.track-svg{ width:100%; height:auto; display:block }
+.start-lights circle{
+  fill:#1c2433; stroke:#2b3240; stroke-width:2;
+  animation: lights 1.2s steps(5,end) infinite;
+}
+@keyframes lights{
+  0%{ fill:#1c2433 }
+  20%{ fill:#ff4336 }
+  40%{ fill:#ff4336 }
+  60%{ fill:#ff4336 }
+  80%{ fill:#ff4336 }
+  100%{ fill:#1c2433 }
+}
+
+/* small hero badges */
+.badge{
+  position:absolute; right:12px; top:12px; padding:6px 10px; border-radius:999px;
+  font-weight:900; letter-spacing:.02em; font-size:12px;
+}
+.badge.slab{ background:var(--accent); color:#0a0f18 }
+.badge.hollow{ right:auto; left:12px; top:auto; bottom:12px; color:#cfe7ff; border:1px solid #2b3240; background:#0f1828b3 }
+
+/* terrain accent already updates --accent; just add subtle glow */
+html:has(#terrain-snow:checked)   .intro-wrap{ box-shadow: 0 0 0 0 rgba(0,0,0,0), 0 0 100px 0 #bfe6ff22 inset }
+html:has(#terrain-desert:checked) .intro-wrap{ box-shadow: 0 0 0 0 rgba(0,0,0,0), 0 0 100px 0 #f4c06b22 inset }
+html:has(#terrain-rain:checked)   .intro-wrap{ box-shadow: 0 0 0 0 rgba(0,0,0,0), 0 0 100px 0 #55c8ff22 inset }
+
+/* ===== Terrains: pro cards with glow, layered images, and terrain FX ===== */
+.terrains-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px}
+.terrains-head h2{margin:0}
+.terrain-cards.pretty{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+
+.tcard.pro{
+  position:relative; border-radius:16px; overflow:hidden; cursor:pointer;
+  background:#0b1322; border:1px solid #152033; min-height:220px;
+  box-shadow:0 14px 60px rgba(0,0,0,.45); transform:translateZ(0);
+}
+.tcard.pro .borderGlow{
+  pointer-events:none; position:absolute; inset:-2px; border-radius:18px; z-index:2;
+  background: conic-gradient(from 200deg at 50% 50%, var(--accent), transparent 20%, transparent 60%, var(--accent));
+  filter:blur(18px); opacity:.25; mix-blend-mode:screen;
+}
+.tcard.pro .media{position:relative; height:100%}
+.tcard.pro .stack{position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr 1fr}
+.tcard.pro .tile{
+  background-size:cover; background-position:center; filter:saturate(1.05) contrast(1.05);
+  transition: transform .45s ease, filter .45s ease;
+}
+.tcard.pro .t1{transform:scale(1.06) translateY(-2px)}
+.tcard.pro .t2{transform:scale(1.08)}
+.tcard.pro .t3{transform:scale(1.06) translateY(2px)}
+.tcard.pro::after{
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(0,0,0,.0) 55%, rgba(0,0,0,.55));
+}
+.tcard.pro .t-footer{
+  position:absolute; left:12px; right:12px; bottom:12px; display:flex; justify-content:space-between; align-items:center; z-index:3;
+}
+.tcard.pro .badge{ padding:6px 10px; border-radius:999px; background:#0e1420cc; border:1px solid #ffffff1a; font-weight:900 }
+.tcard.pro .meta{ color:#9fb1c7; font-size:12px }
+
+/* hover/active */
+.tcard.pro:hover .tile{ filter:saturate(1.12) contrast(1.12) }
+.tcard.pro:hover .t1{ transform:scale(1.09) translateY(-4px) }
+.tcard.pro:hover .t2{ transform:scale(1.12) }
+.tcard.pro:hover .t3{ transform:scale(1.09) translateY(4px) }
+
+html:has(#terrain-rain:checked)   .tcard.pro[data-terrain="rain"],
+html:has(#terrain-snow:checked)   .tcard.pro[data-terrain="snow"],
+html:has(#terrain-desert:checked) .tcard.pro[data-terrain="desert"]{
+  outline:3px solid var(--accent);
+  box-shadow:0 24px 90px color-mix(in oklab, var(--accent) 35%, #0000);
+}
+
+/* Terrain FX layers */
+.tcard.pro .fog{
+  position:absolute; inset:-10% -20% -20% -20%; pointer-events:none; mix-blend-mode:screen;
+  background:radial-gradient(60% 40% at 70% 30%, rgba(85,200,255,.18), transparent 60%),
+             radial-gradient(40% 40% at 30% 60%, rgba(85,200,255,.10), transparent 70%);
+  filter: blur(16px);
+}
+.tcard.pro .rainlines{
+  position:absolute; inset:0; pointer-events:none; opacity:.28;
+  background-image: linear-gradient(120deg, #9ed6ff 1px, transparent 1px);
+  background-size: 2px 18px;
+  animation: rainDrift 1.3s linear infinite;
+}
+@keyframes rainDrift{ from{background-position:0 0} to{background-position:-60px 60px} }
+
+.tcard.pro .snowfall{
+  position:absolute; inset:0; pointer-events:none; overflow:hidden;
+  --flake: radial-gradient(circle at 50% 50%, #fff 0 30%, transparent 32%);
+  background:
+    var(--flake) 10% -10%/6px 6px,
+    var(--flake) 40% -20%/8px 8px,
+    var(--flake) 70% -15%/5px 5px,
+    var(--flake) 20% -30%/7px 7px,
+    var(--flake) 60% -35%/6px 6px,
+    var(--flake) 85% -25%/9px 9px;
+  animation: snowFall 6s linear infinite;
+  opacity:.65;
+}
+@keyframes snowFall{
+  0%{background-position:10% -10%,40% -20%,70% -15%,20% -30%,60% -35%,85% -25%}
+  100%{background-position:12% 120%,38% 130%,66% 120%,22% 130%,58% 125%,82% 130%}
+}
+.tcard.pro .frost{
+  position:absolute; inset:0; pointer-events:none;
+  background: radial-gradient(220px 130px at 15% 15%, rgba(255,255,255,.22), transparent 60%),
+              radial-gradient(280px 160px at 85% 10%, rgba(255,255,255,.12), transparent 70%);
+  mix-blend-mode:screen;
+}
+
+.tcard.pro .heat{
+  position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
+  background: radial-gradient(60% 30% at 60% 20%, rgba(255,170,70,.22), transparent 60%),
+             radial-gradient(50% 30% at 30% 80%, rgba(255,210,100,.12), transparent 60%);
+  filter: blur(8px);
+}
+.tcard.pro .dust{
+  position:absolute; inset:0; pointer-events:none; opacity:.25;
+  background:
+    radial-gradient(120px 40px at 60% 95%, rgba(244,192,107,.35), transparent 70%),
+    radial-gradient(140px 50px at 30% 100%, rgba(244,192,107,.22), transparent 75%);
+  filter: blur(6px);
+}
+
+/* ===== Podium: lights, glow, confetti, shiny plinths ===== */
+.podium-wrap{position:relative; overflow:hidden; border-radius:14px; padding:22px}
+.pod-title{margin:0 0 12px 0}
+.stage-bg{position:absolute; inset:0; z-index:0}
+.stage-bg .checker{
+  position:absolute; inset:auto 0 0 0; height:140px;
+  background:
+    repeating-conic-gradient(from 45deg, #0c1422 0 12px, #0a1020 0 24px);
+  mask: linear-gradient(180deg, transparent, #000 20% 100%);
+  border-top:1px solid #152033;
+}
+.stage-bg .spot{ position:absolute; top:-20%; width:36%; height:80%; filter: blur(18px); opacity:.22 }
+.stage-bg .spot.s1{ left:-10%; background: radial-gradient(closest-side, var(--accent), transparent 60%) }
+.stage-bg .spot.s2{ left:35%; background: radial-gradient(closest-side, #ffd24d, transparent 60%) }
+.stage-bg .spot.s3{ right:-10%; background: radial-gradient(closest-side, #55c8ff, transparent 60%) }
+
+.pod-grid{
+  position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr 1fr;
+  align-items:end; gap:14px; min-height:260px; padding:12px 6px 6px;
+}
+.step{ text-align:center; position:relative }
+.plinth{
+  position:relative; border-radius:12px; padding:16px 8px 64px; border:1px solid #172235;
+  background:linear-gradient(180deg, #13203a, #0f1a30);
+  box-shadow:inset 0 8px 24px rgba(255,255,255,.03), 0 20px 60px rgba(0,0,0,.45);
+}
+.plinth span{ position:absolute; top:8px; right:10px; font-weight:900; opacity:.8 }
+
+.gold{
+  background:linear-gradient(180deg, #4c3b17, #2c2414), radial-gradient(60% 80% at 50% 0%, #ffed9a, #d7a931 60%, #9d7a18 100%);
+  color:#221b0b; border-color:#6c571f;
+}
+.silver{
+  background:linear-gradient(180deg, #30343a, #1a1f28), radial-gradient(60% 80% at 50% 0%, #e0e6ee, #9aa9ba 60%, #707d89 100%);
+  color:#151a22; border-color:#566273;
+}
+.bronze{
+  background:linear-gradient(180deg, #3a2a21, #211a14), radial-gradient(60% 80% at 50% 0%, #f2c49a, #b87b42 60%, #7b4c24 100%);
+  color:#1a120c; border-color:#7a522c;
+}
+
+/* heights for 1-2-3 */
+.step1 .plinth{ padding-bottom:96px; transform:translateY(-16px) }
+.step2 .plinth{ padding-bottom:74px; }
+.step3 .plinth{ padding-bottom:58px; }
+
+.avatar{
+  width:84px; height:84px; border-radius:999px; margin: -42px auto 8px;
+  background:#0b0f19 center/cover no-repeat; border:4px solid #1a2334; box-shadow:0 12px 36px rgba(0,0,0,.4)
+}
+.a1{ background-image:var(--pod-a1, url('assets/avatars/lec.jpg.png')); border-color:#ffd24d }
+.a2{ background-image:var(--pod-a2, url('assets/avatars/ver.jpg')); border-color:#c0c9d6 }
+.a3{ background-image:var(--pod-a3, url('assets/avatars/nor.jpg')); border-color:#e39a63 }
+
+.name{
+  font-weight:900; outline:none; border-radius:8px; padding:4px 6px; display:inline-block;
+  background:#0e1524aa; border:1px solid #1c2740; min-width:120px;
+}
+.name.big{ font-size:20px }
+.name:empty::before{ content:attr(data-placeholder); color:#9fb1c7 }
+
+/* shine effect for the winner plinth */
+.shine::after{
+  content:""; position:absolute; left:-40%; top:0; height:100%; width:40%;
+  background:linear-gradient(75deg, rgba(255,255,255,.0) 0%, rgba(255,255,255,.35) 50%, rgba(255,255,255,.0) 100%);
+  transform:skewX(-20deg); filter:blur(6px); animation:winnerShine 3.6s ease-in-out infinite;
+}
+@keyframes winnerShine{ 0%{transform:translateX(-120%) skewX(-20deg)} 100%{transform:translateX(260%) skewX(-20deg)} }
+
+.trophy{ font-size:28px; margin-top:8px }
+.crown{ position:absolute; top:-12px; left:50%; transform:translateX(-50%) rotate(-8deg); font-size:20px }
+
+/* Confetti (runs when the Podium tab is active) */
+.confetti{ position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:2 }
+.confetti i{
+  position:absolute; top:-10%; width:6px; height:12px; background:#fff; opacity:.9;
+  animation: fall 2.8s linear infinite, sway 1.8s ease-in-out infinite;
+  border-radius:2px;
+  animation-play-state:paused; /* default paused */
+}
+html:has(#tab-podium:checked) .confetti i{ animation-play-state:running }
+
+@keyframes fall{ to{ transform:translateY(120vh) rotate(360deg) } }
+@keyframes sway{
+  0%,100%{ transform: translateX(-12px) }
+  50%{ transform: translateX(12px) }
+}
+
+/* randomize pieces */
+.confetti i:nth-child(3n){ background:#ff6b6b }
+.confetti i:nth-child(3n+1){ background:#55c8ff }
+.confetti i:nth-child(3n+2){ background:#ffd24d }
+.confetti i:nth-child(5n){ width:8px; height:8px; border-radius:50% }
+.confetti i:nth-child(7n){ height:16px }
+
+.confetti i:nth-child(1){ left:8% ; animation-delay:.0s }
+.confetti i:nth-child(2){ left:16%; animation-delay:.3s }
+.confetti i:nth-child(3){ left:24%; animation-delay:.6s }
+.confetti i:nth-child(4){ left:32%; animation-delay:.1s }
+.confetti i:nth-child(5){ left:40%; animation-delay:.5s }
+.confetti i:nth-child(6){ left:48%; animation-delay:.9s }
+.confetti i:nth-child(7){ left:56%; animation-delay:.2s }
+.confetti i:nth-child(8){ left:64%; animation-delay:.7s }
+.confetti i:nth-child(9){ left:72%; animation-delay:.4s }
+.confetti i:nth-child(10){ left:80%; animation-delay:.8s }
+.confetti i:nth-child(11){ left:20%; animation-delay:.15s }
+.confetti i:nth-child(12){ left:60%; animation-delay:.55s }
+.confetti i:nth-child(13){ left:12%; animation-delay:.25s }
+.confetti i:nth-child(14){ left:52%; animation-delay:.65s }
+.confetti i:nth-child(15){ left:28%; animation-delay:.75s }
+.confetti i:nth-child(16){ left:88%; animation-delay:.35s }
+.confetti i:nth-child(17){ left:44%; animation-delay:.95s }
+.confetti i:nth-child(18){ left:76%; animation-delay:.45s }
+.confetti i:nth-child(19){ left:68%; animation-delay:.05s }
+.confetti i:nth-child(20){ left:36%; animation-delay:.85s }
+.confetti i:nth-child(21){ left:4%;  animation-delay:.52s }
+.confetti i:nth-child(22){ left:92%; animation-delay:.22s }
+.confetti i:nth-child(23){ left:84%; animation-delay:.62s }
+.confetti i:nth-child(24){ left:8%;  animation-delay:.72s }
+
+/* ===== Terrains — simple, image-first cards ===== */
+.terrains-hero{
+  display:flex; justify-content:space-between; align-items:flex-end;
+  margin:0 0 10px 0;
+}
+.terrains-hero h2{ margin:0 }
+
+.terrain-cards.simple{
+  display:grid; grid-template-columns:repeat(3, minmax(0,1fr));
+  gap:12px;
+}
+
+.tcard-img{ cursor:pointer; display:block }
+.tcard-img figure{
+  margin:0; position:relative; border-radius:14px; overflow:hidden;
+  border:1px solid var(--line); background:#0b1322;
+  aspect-ratio: 16 / 10; /* consistent, responsive card size */
+  box-shadow:0 10px 40px rgba(0,0,0,.45);
+  transition: box-shadow .25s ease;
+}
+.tcard-img img{
+  width:100%; height:100%; object-fit:cover; display:block;
+  transform:scale(1.02);
+  filter:saturate(1.06) contrast(1.06);
+  transition: transform .35s ease, filter .35s ease;
+}
+.tcard-img figure::after{
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.55));
+  pointer-events:none;
+}
+.tcard-img figcaption{
+  position:absolute; left:10px; bottom:10px;
+  padding:6px 10px; border-radius:999px;
+  background:#0e1420cc; border:1px solid #ffffff1a;
+  font-weight:900; letter-spacing:.02em;
+}
+
+/* hover delight */
+.tcard-img:hover img{
+  transform:scale(1.08);
+  filter:saturate(1.15) contrast(1.12);
+}
+.tcard-img:hover figure{
+  box-shadow:0 16px 70px rgba(0,0,0,.55);
+}
+
+/* responsive */
+@media (max-width: 960px){
+  .terrain-cards.simple{ grid-template-columns: 1fr; }
+}
+
+/* --- FIX: scope the checker floor to the Podium tab only --- */
+/* Hide by default (on all tabs) */
+.podium .stage-bg .checker,
+.podium .checkers {       /* support older markup that used .checkers */
+  display: none;
+}
+/* Show only when the Podium tab is selected */
+html:has(#tab-podium:checked) .podium .stage-bg .checker,
+html:has(#tab-podium:checked) .podium .checkers {
+  display: block;
+}
+/* Make sure it doesn't escape its card */
+.podium .podium-wrap { position: relative; overflow: hidden; }
+.podium .stage-bg      { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.podium .pod-grid      { position: relative; z-index: 1; }
+
+/* =========================
+   FIX: checker floor bleed
+   ========================= */
+/* 1) Kill all checkers everywhere by default */
+.checker,
+.checkers,
+.checker::before,
+.checkers::before,
+.checker::after,
+.checkers::after{
+  display: none !important;
+  content: none !important;
+  background: none !important;
+  mask: none !important;
+}
+
+/* ===== Fix: show terrain images ONLY on the Terrains tab ===== */
+/* Hide the whole Terrains section unless its tab is selected */
+.terrains { display: none !important; }
+html:has(#tab-terrain:checked) .terrains { display: block !important; }
+/* Belt-and-suspenders: hide any terrain card grids anywhere by default */
+.app .terrain-cards,
+.app .terrain-cards.simple,
+.app .terrain-cards.pretty,
+.app .tcard,
+.app .tcard-img { display: none !important; }
+/* Re-enable the grid ONLY inside the Terrains panel when that tab is active */
+html:has(#tab-terrain:checked) .terrains .terrain-cards,
+html:has(#tab-terrain:checked) .terrains .terrain-cards.simple,
+html:has(#tab-terrain:checked) .terrains .terrain-cards.pretty { 
+  display: grid !important; 
+}
+html:has(#tab-terrain:checked) .terrains .tcard,
+html:has(#tab-terrain:checked) .terrains .tcard-img { 
+  display: block !important; 
+}
+
+/* ===== Driver hovercards (no JS) ===== */
+.driver-chips .pill{
+  position:relative; overflow:visible; /* allow the popover to escape */
+}
+/* team accents */
+.pill.ferrari { --team:#dc0000; }
+.pill.redbull { --team:#1e41ff; }
+.pill.mercedes{ --team:#00a19c; }
+.pill.mclaren { --team:#ff8700; }
+/* popover shell */
+.pill .hovercard{
+  position:absolute; left:50%; bottom:calc(100% + 12px);
+  transform: translate(-50%, 6px) scale(.96);
+  width: min(360px, 88vw);
+  background: linear-gradient(180deg, rgba(14,22,36,.92), rgba(10,16,28,.92));
+  border:1px solid #172235; border-radius:16px;
+  box-shadow: 0 18px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.04);
+  backdrop-filter: blur(10px);
+  opacity:0; pointer-events:none; z-index:20;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.pill .hovercard::after{
+  content:""; position:absolute; top:100%; left:50%;
+  transform:translateX(-50%);
+  border:8px solid transparent; border-top-color:#172235; /* little caret */
+}
+/* show on hover, focus, or when that driver is selected */
+.pill:hover .hovercard,
+.pill:focus-visible .hovercard{ opacity:1; transform: translate(-50%, 0) scale(1); }
+html:has(#drv-lec:checked) .pill[for="drv-lec"] .hovercard,
+html:has(#drv-ver:checked) .pill[for="drv-ver"] .hovercard,
+html:has(#drv-ham:checked) .pill[for="drv-ham"] .hovercard,
+html:has(#drv-nor:checked) .pill[for="drv-nor"] .hovercard,
+html:has(#drv-sai:checked) .pill[for="drv-sai"] .hovercard{
+  opacity:1; transform: translate(-50%, 0) scale(1);
+}
+/* card internals */
+.hc-banner{
+  height:6px; border-radius:16px 16px 0 0;
+  background: linear-gradient(90deg, var(--team), color-mix(in oklab, var(--team) 30%, #ffffff));
+}
+.hc-body{ padding:12px; display:grid; grid-template-columns:72px 1fr; gap:12px; align-items:center }
+.hc-avatar{
+  width:72px; height:72px; border-radius:12px; background:#0b0f19 center/cover no-repeat;
+  border:2px solid color-mix(in oklab, var(--team) 60%, #ffffff00);
+  box-shadow:0 10px 26px rgba(0,0,0,.35);
+}
+.hc-meta{ line-height:1.1 }
+.hc-name{ font-weight:900 }
+.hc-team{ color:#9fb1c7; font-size:12px; margin-top:2px }
+.hc-stats{
+  grid-column: 1 / -1; display:grid; grid-template-columns:repeat(4,1fr);
+  gap:8px; margin-top:8px;
+}
+.hc-stats > div{
+  background:#0e1524; border:1px solid #1b2436; border-radius:10px;
+  padding:8px 8px; text-align:center;
+}
+.hc-stats span{ display:block; font-size:11px; color:#9fb1c7; margin-bottom:4px }
+.hc-stats b{ font-weight:900; font-size:16px }
+.hc-note{
+  grid-column: 1 / -1; margin-top:8px; font-size:12px; color:#cfe1ff;
+  border-left:3px solid var(--team); padding-left:8px;
+}
+/* keep popover above other panels */
+.leader{ isolation:isolate }
+
+/* ===== Winner follows chosen driver (no-JS) ===== */
+html:has(#drv-lec:checked) .podium{
+  --pod-a1: url('assets/avatars/lec.jpg.png');
+  --pod-a2: url('assets/avatars/ver.jpg');
+  --pod-a3: url('assets/avatars/nor.jpg');
+  --pod-name1: "Charles Leclerc";
+  --pod-name2: "Max Verstappen";
+  --pod-name3: "Lando Norris";
+}
+html:has(#drv-ver:checked) .podium{
+  --pod-a1: url('assets/avatars/ver.jpg');
+  --pod-a2: url('assets/avatars/lec.jpg.png');
+  --pod-a3: url('assets/avatars/nor.jpg');
+  --pod-name1: "Max Verstappen";
+  --pod-name2: "Charles Leclerc";
+  --pod-name3: "Lando Norris";
+}
+html:has(#drv-ham:checked) .podium{
+  --pod-a1: url('assets/avatars/Ham.jpg.webp');
+  --pod-a2: url('assets/avatars/ver.jpg');
+  --pod-a3: url('assets/avatars/lec.jpg.png');
+  --pod-name1: "Lewis Hamilton";
+  --pod-name2: "Max Verstappen";
+  --pod-name3: "Charles Leclerc";
+}
+html:has(#drv-nor:checked) .podium{
+  --pod-a1: url('assets/avatars/nor.jpg');
+  --pod-a2: url('assets/avatars/ver.jpg');
+  --pod-a3: url('assets/avatars/lec.jpg.png');
+  --pod-name1: "Lando Norris";
+  --pod-name2: "Max Verstappen";
+  --pod-name3: "Charles Leclerc";
+}
+html:has(#drv-sai:checked) .podium{
+  --pod-a1: url('assets/avatars/sai.jpg');
+  --pod-a2: url('assets/avatars/lec.jpg.png');
+  --pod-a3: url('assets/avatars/ver.jpg');
+  --pod-name1: "Carlos Sainz";
+  --pod-name2: "Charles Leclerc";
+  --pod-name3: "Max Verstappen";
+}
+
+/* ===== (Optional) auto-fill podium names ===== */
+.podium .step1 .name.auto,
+.podium .step2 .name.auto,
+.podium .step3 .name.auto{ color:transparent; position:relative }
+.podium .step1 .name.auto::after{ content: var(--pod-name1, "Winner");   position:absolute; inset:0; color:#eaf0f7 }
+.podium .step2 .name.auto::after{ content: var(--pod-name2, "Runner-up"); position:absolute; inset:0; color:#eaf0f7 }
+.podium .step3 .name.auto::after{ content: var(--pod-name3, "Third");     position:absolute; inset:0; color:#eaf0f7 }
+
+/* ============================
+   PODIUM • glossy ceremony look
+   ============================ */
+.podium .podx{
+  position:relative; overflow:hidden; border-radius:14px; padding:20px;
+  background:
+    radial-gradient(1200px 700px at -10% -30%, color-mix(in oklab, var(--accent) 26%, #ffffff) 0%, transparent 60%),
+    radial-gradient(900px 600px at 110% 120%, rgba(255,210,0,.12), transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+  isolation:isolate;
+}
+.podx-head{ display:flex; align-items:baseline; gap:10px; margin-bottom:10px }
+.podx-eyebrow{ padding:4px 8px; border:1px solid var(--line); border-radius:999px; font:700 11px/1 system-ui; color:#9fb1c7 }
+.podx-title{ margin:0 }
+.podx-sub{ color:#9fb1c7; font-size:12px }
+
+/* Ambient scene */
+.podx-scene{ position:absolute; inset:0; z-index:0; pointer-events:none }
+.podx-aurora{
+  position:absolute; inset:-10% -20% -10% -20%; filter: blur(28px); opacity:.25;
+  background:
+    radial-gradient(60% 80% at 20% 10%, color-mix(in oklab, var(--accent) 55%, #fff) 0%, transparent 60%),
+    radial-gradient(50% 60% at 80% 20%, rgba(255,210,100,.25) 0%, transparent 60%);
+}
+.podx-beams i{
+  position:absolute; top:-25%; width:34%; height:130%; filter: blur(24px); opacity:.22;
+  background: radial-gradient(closest-side, var(--accent), transparent 70%);
+  transform-origin: 50% 100%;
+  animation: none;
+}
+.podx-beams .b1{ left:-6%; transform: rotate(-8deg) }
+.podx-beams .b2{ left:33%; transform: rotate(  0deg) }
+.podx-beams .b3{ right:-6%; transform: rotate(  8deg) }
+html:has(#tab-podium:checked) .podx-beams .b2{ animation: beamPulse 4s ease-in-out infinite }
+@keyframes beamPulse{ 0%,100%{opacity:.18} 50%{opacity:.32} }
+
+.podx-bokeh span{
+  position:absolute; bottom:-10%; width:10px; height:10px; border-radius:999px;
+  background:#fff; filter: blur(2px); opacity:.18;
+  animation: bokehRise 6s linear infinite;
+}
+.podx-bokeh span:nth-child(1){ left:8% }  .podx-bokeh span:nth-child(2){ left:22% }
+.podx-bokeh span:nth-child(3){ left:36% } .podx-bokeh span:nth-child(4){ left:50% }
+.podx-bokeh span:nth-child(5){ left:64% } .podx-bokeh span:nth-child(6){ left:78% }
+.podx-bokeh span:nth-child(7){ left:12% } .podx-bokeh span:nth-child(8){ left:44% }
+.podx-bokeh span:nth-child(9){ left:72% } .podx-bokeh span:nth-child(10){ left:88% }
+@keyframes bokehRise{ 0%{ transform:translateY(0) scale(.8) } 100%{ transform:translateY(-120%) scale(1.2) } }
+
+.podx-floor{
+  position:absolute; left:0; right:0; bottom:0; height:120px;
+  background:
+    radial-gradient(70% 120px at 50% -10px, rgba(255,255,255,.08), transparent 70%),
+    linear-gradient(180deg, rgba(20,28,45,.0), rgba(10,16,28,.75));
+  border-top:1px solid #162033;
+}
+
+/* Grid + Steps */
+.podx-grid{
+  position:relative; z-index:1;
+  display:grid; grid-template-columns:1fr 1fr 1fr; align-items:end; gap:14px;
+  min-height:280px; padding:12px 6px 6px;
+}
+.podx-step{ text-align:center; position:relative; transform: translateY(8px); opacity: .0;
+  transition: transform .45s ease, opacity .45s ease }
+html:has(#tab-podium:checked) .podx-step{ transform: translateY(0); opacity: 1 }
+html:has(#tab-podium:checked) .podx-step.s2{ transition-delay:.05s }
+html:has(#tab-podium:checked) .podx-step.s1{ transition-delay:.10s }
+html:has(#tab-podium:checked) .podx-step.s3{ transition-delay:.15s }
+
+/* Plinths (metallic) */
+.podx-plinth{
+  position:relative; border-radius:14px; padding:16px 8px 60px;
+  border:1px solid #172235;
+  box-shadow: inset 0 8px 24px rgba(255,255,255,.04), 0 18px 60px rgba(0,0,0,.45);
+  background: linear-gradient(180deg, #13203a, #0f1a30);
+}
+.podx-plinth .medal{ position:absolute; top:8px; right:10px; font-weight:900; opacity:.95 }
+.podx-plinth .edge{
+  position:absolute; inset:0; border-radius:14px; pointer-events:none;
+  background: conic-gradient(from 220deg at 50% 50%, var(--accent), transparent 20%, transparent 60%, var(--accent));
+  filter: blur(12px); opacity:.20; mix-blend-mode:screen;
+}
+.gold{
+  background:
+    radial-gradient(60% 90% at 50% 0%, #ffefad, #d9ab2f 60%, #8e6a19 100%),
+    linear-gradient(180deg, #4e3c16, #2b2314);
+  color:#1e170a; border-color:#6b5420;
+}
+.silver{
+  background:
+    radial-gradient(60% 90% at 50% 0%, #e6edf6, #a8b6c8 60%, #6f7e8a 100%),
+    linear-gradient(180deg, #333942, #1a2028);
+  color:#141a22; border-color:#5f6d7c;
+}
+.bronze{
+  background:
+    radial-gradient(60% 90% at 50% 0%, #f2c49a, #b87b42 60%, #7b4c24 100%),
+    linear-gradient(180deg, #3a2a21, #211a14);
+  color:#1a120c; border-color:#7a522c;
+}
+.podx-step.s1 .podx-plinth{ padding-bottom:96px; transform:translateY(-16px) }
+.podx-step.s2 .podx-plinth{ padding-bottom:74px }
+.podx-step.s3 .podx-plinth{ padding-bottom:60px }
+
+/* Avatars with halo ring */
+.podx-ring{ position:relative; width:92px; height:92px; margin:-46px auto 10px }
+.podx-ring::before{
+  content:""; position:absolute; inset:-8px; border-radius:999px;
+  background:
+    conic-gradient(from -90deg, rgba(255,255,255,.0), rgba(255,255,255,.25) 20%, rgba(255,255,255,.0) 40%),
+    radial-gradient(closest-side, rgba(255,255,255,.18), rgba(255,255,255,.0) 70%);
+  filter: blur(8px);
+}
+.podx-ring .avatar{
+  width:92px; height:92px; border-radius:999px; border:4px solid #1a2334;
+  box-shadow:0 12px 36px rgba(0,0,0,.45); background:#0b0f19 center/cover no-repeat;
+}
+.podx-ring.prime::before{
+  background:
+    conic-gradient(from -90deg, color-mix(in oklab, var(--accent) 60%, #fff), transparent 30%),
+    radial-gradient(closest-side, rgba(255,255,255,.20), rgba(255,255,255,.0) 70%);
+  filter: blur(10px);
+}
+
+/* Winner wreath and rays */
+.podx-ring .wreath{
+  position:absolute; inset:-12px; border-radius:999px; pointer-events:none;
+  background:
+    conic-gradient(from 0deg, #a9ffcf 0 4%, transparent 4% 8%) 0/100% 100%;
+  mask: radial-gradient(closest-side, #000 72%, transparent 73%);
+  opacity:.9; filter: drop-shadow(0 8px 26px rgba(85,200,255,.25));
+  animation: none;
+}
+.podx-ring .rays{
+  position:absolute; inset:-18px; border-radius:999px; pointer-events:none;
+  background:
+    conic-gradient(from 0deg, rgba(255,255,255,.0) 0 70%, rgba(255,255,255,.25) 70% 72%, rgba(255,255,255,.0) 72% 100%);
+  mask: radial-gradient(closest-side, transparent 68%, #000 69% 100%);
+  filter: blur(2px); opacity:.5; animation:none;
+}
+html:has(#tab-podium:checked) .podx-ring .wreath{ animation: wreathSpin 6s linear infinite }
+html:has(#tab-podium:checked) .podx-ring .rays{ animation: raysSpin 10s linear infinite }
+@keyframes wreathSpin{ to{ transform: rotate(360deg) } }
+@keyframes raysSpin{ to{ transform: rotate(-360deg) } }
+
+/* Names & tags */
+.podx-step .name{
+  font-weight:900; outline:none; border-radius:8px; padding:4px 6px; display:inline-block;
+  background:#0e1524aa; border:1px solid #1c2740; min-width:140px;
+}
+.podx-step .name.big{ font-size:20px }
+.podx-step .tag{
+  margin-top:6px; padding:4px 8px; border-radius:999px; display:inline-block;
+  font-size:12px; color:#cbd5e1; border:1px solid #18243a; background:#0b1322b3;
+}
+.podx-step .tag.strong{ color:#fff; border-color:#20314e }
+
+/* Crown + trophy float */
+.podx-step .crown{ position:absolute; top:-12px; left:50%; transform:translateX(-50%) rotate(-10deg) }
+.podx-step .trophy{ margin-top:8px; font-size:28px; animation: none }
+html:has(#tab-podium:checked) .podx-step .trophy{ animation: floatTrophy 3.8s ease-in-out infinite }
+@keyframes floatTrophy{ 0%,100%{ transform: translateY(0) } 50%{ transform: translateY(-6px) } }
+
+/* Confetti (scoped & paused by default) */
+.podx-confetti{ position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:2 }
+.podx-confetti i{
+  position:absolute; top:-10%; width:6px; height:12px; background:#fff; opacity:.9; border-radius:2px;
+  animation: confFall 2.8s linear infinite, confSway 1.8s ease-in-out infinite;
+  animation-play-state: paused;
+}
+html:has(#tab-podium:checked) .podx-confetti i{ animation-play-state: running }
+@keyframes confFall{ to{ transform:translateY(120vh) rotate(360deg) } }
+@keyframes confSway{ 0%,100%{ transform: translateX(-12px) } 50%{ transform: translateX(12px) } }
+.podx-confetti i:nth-child(3n){ background:#ff6b6b }
+.podx-confetti i:nth-child(3n+1){ background:#55c8ff }
+.podx-confetti i:nth-child(3n+2){ background:#ffd24d }
+.podx-confetti i:nth-child(5n){ width:8px; height:8px; border-radius:50% }
+.podx-confetti i:nth-child(7n){ height:16px }
+/* spread positions */
+.podx-confetti i:nth-child(1){ left:8% } .podx-confetti i:nth-child(2){ left:16% }
+.podx-confetti i:nth-child(3){ left:24% } .podx-confetti i:nth-child(4){ left:32% }
+.podx-confetti i:nth-child(5){ left:40% } .podx-confetti i:nth-child(6){ left:48% }
+.podx-confetti i:nth-child(7){ left:56% } .podx-confetti i:nth-child(8){ left:64% }
+.podx-confetti i:nth-child(9){ left:72% } .podx-confetti i:nth-child(10){ left:80% }
+.podx-confetti i:nth-child(11){ left:20% } .podx-confetti i:nth-child(12){ left:60% }
+.podx-confetti i:nth-child(13){ left:12% } .podx-confetti i:nth-child(14){ left:52% }
+.podx-confetti i:nth-child(15){ left:28% } .podx-confetti i:nth-child(16){ left:88% }
+.podx-confetti i:nth-child(17){ left:44% } .podx-confetti i:nth-child(18){ left:76% }
+.podx-confetti i:nth-child(19){ left:68% } .podx-confetti i:nth-child(20){ left:36% }
+.podx-confetti i:nth-child(21){ left:4% }  .podx-confetti i:nth-child(22){ left:92% }
+.podx-confetti i:nth-child(23){ left:84% } .podx-confetti i:nth-child(24){ left:8% }
+
+/* Auto-fill names from CSS vars set by the selected driver (optional) */
+.podium .podx .name.auto{ color:transparent; position:relative }
+.podium .podx .s1 .name.auto::after{ content: var(--pod-name1, "Winner");     position:absolute; inset:0; color:#eaf0f7 }
+.podium .podx .s2 .name.auto::after{ content: var(--pod-name2, "Runner-up");  position:absolute; inset:0; color:#eaf0f7 }
+.podium .podx .s3 .name.auto::after{ content: var(--pod-name3, "Third Place");position:absolute; inset:0; color:#eaf0f7 }
+
+/* Responsive */
+@media (max-width: 900px){
+  .podx-grid{ grid-template-columns:1fr; min-height:unset }
+  .podx-step.s1 .podx-plinth{ transform:none }
+}
+
+/* driver pills / podium avatars */
+.pill[for="drv-lec"]::before{ background-image:url('assets/avatars/lec.jpg.png') }
+.pill[for="drv-ver"]::before{ background-image:url('assets/avatars/ver.jpg') }
+.pill[for="drv-ham"]::before{ background-image:url('assets/avatars/Ham.jpg.webp') }
+.pill[for="drv-nor"]::before{ background-image:url('assets/avatars/nor.jpg') }
+.pill[for="drv-sai"]::before{ background-image:url('assets/avatars/sai.jpg') }
+
+.a1{ background-image:url('assets/avatars/lec.jpg.png'); }
+.a2{ background-image:url('assets/avatars/ver.jpg'); }
+.a3{ background-image:url('assets/avatars/nor.jpg'); }  
+
+/* Time & Lap chips — bright, readable */
+.time-chip, .lap-chip{
+  display:inline-flex; gap:8px; align-items:center;
+  padding:6px 10px; border-radius:10px;
+  border:1px solid #253149;
+  background: linear-gradient(180deg, #0e1626f0, #0a1220f0);
+  box-shadow: 0 6px 24px rgba(0,0,0,.35);
+  font-weight:900;
+}
+.time-chip{ color:#7ef7ff }  /* cyan pop for time */
+.lap-chip { color:#ffd966 }  /* warm pop for lap  */
+
+
+/* ============================================================
+   (NEW) 1) WEATHER — RAIN overlay: streaks + falling drops
+   ============================================================ */
+.overlay.rain{
+  position:absolute; inset:0; pointer-events:none;
+  --streakSpeed: 1.2s;     /* shorter = faster streaks */
+  --dropSpeed:   2s;       /* falling drops speed */
+  --rainTint1: #9ed6ff;
+  --rainTint2: #bfe6ff;
+}
+.overlay.rain::before{
+  content:"";
+  position:absolute; inset:-40% -10% 0 -10%;
+  mix-blend-mode:screen; opacity:.35;
+  background:
+    repeating-linear-gradient(200deg, var(--rainTint1) 0 1px, transparent 1px 22px);
+  animation: rainStreaks var(--streakSpeed) linear infinite;
+  filter: blur(.2px);
+}
+.overlay.rain::after{
+  content:"";
+  position:absolute; inset:-20% -10% 0 -10%;
+  mix-blend-mode:screen; opacity:.28;
+  background:
+    radial-gradient(circle at 10% 0, var(--rainTint2) 0 1px, transparent 1.2px) repeat;
+  background-size: 8px 24px;
+  animation: rainDrops var(--dropSpeed) linear infinite;
+  filter: blur(.2px);
+}
+@keyframes rainStreaks{
+  to { transform: translateY(55%) translateX(-5%); }
+}
+@keyframes rainDrops{
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 120%; }
+}
+
+/* ============================================================
+   (NEW) 2) PIT STOP — pause cars + slide-in pit panels
+   ============================================================ */
+html:has(#pit:checked) .car{
+  animation-play-state: paused !important;
+}
+.pit-approach::after{
+  content:"";
+  position:absolute; right:-2px; bottom:-2px; width:10px; height:6px; border-radius:6px;
+  background: radial-gradient(closest-side, #ff4d4d, transparent 70%);
+  opacity:0; transition: opacity .25s ease;
+}
+html:has(#pit:checked) .pit-approach::after{ opacity:.85 }
+
+.pit-backdrop{
+  position:absolute; inset:8px; border-radius:12px; background:#0008; opacity:0; pointer-events:none;
+  transition: opacity .25s ease;
+}
+html:has(#pit:checked) .pit-backdrop{ opacity:1 }
+
+.pit-hud{
+  position:absolute; left:16px; right:16px; bottom:16px; z-index:6;
+  transform: translateY(110%); opacity:0;
+  transition: transform .35s ease, opacity .35s ease;
+  border:1px solid var(--line); border-radius:12px;
+  background: linear-gradient(180deg, #0e1626f2, #0a1220f2);
+  box-shadow: 0 16px 70px rgba(0,0,0,.55);
+  padding:12px;
+  display:flex; gap:10px; align-items:center; justify-content:space-between;
+}
+html:has(#pit:checked) .pit-hud{
+  transform: translateY(0); opacity:1;
+}
+
+.pit-side{
+  position:absolute; right:16px; top:16px; width:min(320px, 86vw); z-index:6;
+  transform: translateX(110%); opacity:0;
+  transition: transform .35s ease, opacity .35s ease;
+  border:1px solid var(--line); border-radius:12px;
+  background: linear-gradient(180deg, rgba(14,22,36,.96), rgba(10,16,28,.96));
+  box-shadow: 0 18px 70px rgba(0,0,0,.55);
+  padding:12px;
+}
+html:has(#pit:checked) .pit-side{
+  transform: translateX(0); opacity:1;
+}
+html:has(#pit:checked) .pit-hud,
+html:has(#pit:checked) .pit-side{ animation: pitPop .35s ease both }
+@keyframes pitPop{
+  0%{ transform: translateY(14px) scale(.98); opacity:0 }
+  100%{ transform: translateY(0) scale(1); opacity:1 }
+}
+
+/* ============================================================
+   (NEW) 3) SPLIT TIMES — slide-in leaderboard
+   ============================================================ */
+.splits-panel{
+  position:absolute; right:16px; top:16px; width:min(300px, 88vw); z-index:5;
+  transform: translateX(110%); opacity:0;
+  transition: transform .35s ease, opacity .35s ease;
+  border:1px solid #172235; border-radius:14px;
+  background: linear-gradient(180deg, rgba(14,22,36,.96), rgba(10,16,28,.96));
+  box-shadow: 0 18px 70px rgba(0,0,0,.55);
+  overflow:hidden;
+}
+.splits-head{
+  padding:10px 12px; font-weight:900; letter-spacing:.02em;
+  border-bottom:1px solid #172235; display:flex; justify-content:space-between; align-items:center;
+}
+.splits-list{ padding:8px 6px; display:grid; gap:6px; max-height:60vh; overflow:auto }
+.splits-row{
+  display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px;
+  padding:6px 8px; border-radius:10px; background:#0e1524aa; border:1px solid #1b2436;
+}
+.splits-row .pos{ width:26px; text-align:center; font-weight:900; color:#cbd5e1 }
+.splits-row .drv{ font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.splits-row .tm{ font-variant-numeric: tabular-nums; font-weight:900; }
+.splits-row.best .tm{ color:#7ef7ff }
+.splits-row.warn .tm{ color:#ffd966 }
+
+/* Auto show on Leader tab */
+html:has(#tab-leader:checked) .leader .splits-panel{
+  transform: translateX(0); opacity:1; animation: slideInR .4s ease both;
+}
+@keyframes slideInR{
+  from{ transform: translateX(110%); opacity:0 }
+  to  { transform: translateX(0); opacity:1 }
+}
+
+/* Optional checkbox toggle for Race tab:
+   #show-splits + label.btn toggles this */
+html:has(#show-splits:checked) .splits-panel{
+  transform: translateX(0); opacity:1;
+}
+
+/* ============================================================
+   (NEW) 4) RED FLAG — stop, don’t disappear (override)
+   ============================================================ */
+html:has(#flag-red:checked) .car{
+  display:inline !important;
+  animation-play-state: paused !important;
+  opacity:1 !important;
+}
+html:has(#flag-red:checked) .wrap{
+  filter: saturate(.9) brightness(.95);
+  transition: filter .25s ease;
+}
+/* =========================
+   RACE TAB SIZE — SNUG HEIGHT
+   ========================= */
+   :root {
+    --topbar-h: 64px;   /* adjust if your topbar is taller/shorter */
+    --race-pad: 12px;
+  }
+  
+  .panel.race { padding-block: var(--race-pad); }
+  
+  .panel.race .layout{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 320px; /* scene | side */
+    gap:12px;
+    align-items:start;
+    max-height:calc(100vh - var(--topbar-h) - var(--race-pad)*2);
+    overflow:hidden; /* keep the panel compact like your original */
+  }
+  
+  .panel.race .scene{
+    aspect-ratio:16 / 9;   /* keeps the track from being too tall */
+    width:100%;
+    min-height:0;
+    display:grid;
+    place-items:center;
+    overflow:hidden;
+  }
+  
+  .panel.race .scene .svg{ width:100%; height:100%; }
+  .panel.race .side{ min-height:0; overflow:auto; }
+  
+  /* Slightly tighter padding on cards inside Race tab */
+  .panel.race .card{ padding:10px 12px; }
+  
+  /* Mobile: allow natural height, single column */
+  @media (max-width: 900px){
+    :root{ --topbar-h:56px; }
+    .panel.race .layout{ grid-template-columns:1fr; max-height:none; }
+    .panel.race .scene{ aspect-ratio:16/10; }
+  }
+  
+  /* =========================
+     RED FLAG = EVERYTHING STOPS
+     (No cars moving/entering, pit approach hidden, red overlay visible)
+     ========================= */
+  
+  /* Ensure overlay base is defined (safe even if you already had it) */
+  .flag-overlay{ position:absolute; inset:0; display:none; pointer-events:none; }
+  
+  /* Show strong red film on red flag */
+  html:has(#flag-red:checked) .flag-overlay{
+    display:block;
+    opacity:.75;
+    background:linear-gradient(0deg, rgba(150,0,0,.65), rgba(200,0,0,.45));
+  }
+  
+  /* Hide ALL moving car groups & pit-approach during red */
+  html:has(#flag-red:checked) .wrap .car{ display:none !important; }
+  html:has(#flag-red:checked) .pit-approach{ display:none !important; }
+  
+  /* Speedometer: show the red "stopped" needle, hide others, mute readout */
+  html:has(#flag-red:checked) .needle.g,
+  html:has(#flag-red:checked) .needle.y{ display:none !important; }
+  html:has(#flag-red:checked) .needle.n-red{ display:block !important; }
+  html:has(#flag-red:checked) .mph-val::before{ content:"—"; }
+  
+  /* Lap UI while red: static lap glyph, de-emphasize per-car timers */
+  html:has(#flag-red:checked) .lap .lapgroup{ display:none !important; }
+  html:has(#flag-red:checked) .lap .lap-static{ display:inline !important; }
+  html:has(#flag-red:checked) .laptimes{ opacity:.35; filter:grayscale(1); }
+  
+  /* (Optional) If you also want the splits panel to fade during red: */
+  html:has(#flag-red:checked) .splits-panel{ opacity:.4; }
+/* ===== Chips visuals ===== */
+.time-chip, .lap-chip{
+  display:inline-flex; gap:8px; align-items:center;
+  padding:6px 10px; border-radius:10px;
+  border:1px solid #253149;
+  background: linear-gradient(180deg, #0e1626f0, #0a1220f0);
+  box-shadow: 0 6px 24px rgba(0,0,0,.35);
+  font-weight:900;
+}
+.time-chip{ color:#7ef7ff }  /* timer = cyan */
+.lap-chip { color:#ffd966 }  /* lap   = warm */
+
+/* SVG inside chips */
+.chip-svg{ height:16px; width:auto; display:inline-block }
+.chip-fallback{ display:none }
+
+/* Show the correct lap set based on speed+flag; hide others */
+.chip-lap .lapset{ display:none }
+html:has(#flag-green:checked):has(#spd-slow:checked)  .chip-lap .g-slow{ display:inline }
+html:has(#flag-green:checked):has(#spd-norm:checked)  .chip-lap .g-norm{ display:inline }
+html:has(#flag-green:checked):has(#spd-fast:checked)  .chip-lap .g-fast{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-slow:checked) .chip-lap .y-slow{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-norm:checked) .chip-lap .y-norm{ display:inline }
+html:has(#flag-yellow:checked):has(#spd-fast:checked) .chip-lap .y-fast{ display:inline }
+
+/* ===== RED flag = full stop & frozen UI ===== */
+html:has(#flag-red:checked) .wrap .car{ display:none !important }      /* no cars moving or entering */
+html:has(#flag-red:checked) .pit-approach{ display:none !important }   /* no pit approach */
+html:has(#flag-red:checked) .chip-svg{ display:none }                  /* hide animated chips */
+html:has(#flag-red:checked) .chip-fallback{ display:inline }           /* show static fallback */
+
+/* Optional: dim laptimes list during red */
+html:has(#flag-red:checked) .laptimes{ opacity:.45; filter:grayscale(1) }
+/* —— FORCE WHITE FOR LAP/TIMER DIGITS —— */
+.hud-strip .chip-timer text,
+.hud-strip .chip-lap text,
+.hud-strip .lap text,
+.lap text,
+.laptimes .lt text,
+.lt text {
+  fill: #fff !important;   /* SVG text color */
+}
+
+.hud-strip .time-chip,
+.hud-strip .lap-chip,
+.laptimes .val .hint,
+.laptimes .val,
+.laptimes .name {
+  color: #fff !important;  /* regular text in those chips/rows */
+}
+
+/* If something still fights it, you can also nuke any generic svg fill: */
+/* .hud-strip svg text, .laptimes svg text { fill:#fff !important; } */
+  
