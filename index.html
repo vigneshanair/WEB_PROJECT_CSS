@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Racing HUD + Lap Replay — Pure CSS (No JS)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- STATE INPUTS (CSS-only toggles) -->
+  <input class="vh" type="radio" name="flag" id="flag-green" checked>
+  <input class="vh" type="radio" name="flag" id="flag-yellow">
+  <input class="vh" type="radio" name="flag" id="flag-red">
+  <input class="vh" type="checkbox" id="wx-rain">
+  <input class="vh" type="checkbox" id="pit">
+  <input class="vh" type="checkbox" id="splits">
+
+  <header>
+    <div class="brand">Racing HUD + Lap Replay — Pure CSS</div>
+    <nav aria-label="Controls">
+      <label class="btn" for="flag-green" aria-label="Green flag (race)">
+        <span class="dot g"></span> Green
+      </label>
+      <label class="btn" for="flag-yellow" aria-label="Yellow flag (caution)">
+        <span class="dot y"></span> Yellow
+      </label>
+      <label class="btn" for="flag-red" aria-label="Red flag (pause)">
+        <span class="dot r"></span> Red / Pause
+      </label>
+      <label class="btn" for="wx-rain" aria-pressed="false">Toggle Rain</label>
+      <label class="btn" for="pit" aria-pressed="false">Pit Stop</label>
+      <label class="btn" for="splits" aria-pressed="false">Show Splits</label>
+    </nav>
+  </header>
+
+  <main>
+    <!-- LEFT: Track + Rain + Pit UI -->
+    <section class="card" aria-labelledby="track-h">
+      <h2 id="track-h">Track & Car</h2>
+      <div class="content">
+        <div class="track-wrap">
+          <div class="track" role="img" aria-label="Top-down race track with a moving car">
+            <div class="lane"></div>
+            <div class="sf" aria-label="Start/Finish"></div>
+            <!-- Car animated along a loop (core: keyframes + transform) -->
+            <div class="car car-1" aria-label="Car"></div>
+            <!-- Weather overlay -->
+            <div class="rain" aria-hidden="true"></div>
+          </div>
+
+          <!-- Pit panel shows when PIT is toggled -->
+          <div class="pit-box" role="dialog" aria-labelledby="pit-h" aria-modal="false">
+            <div class="content" style="display:grid; gap:10px">
+              <h3 id="pit-h" class="h3">Pit Stop</h3>
+              <div class="pill">Pit Stop Active — animations paused</div>
+              <div class="pit-grid">
+                <div class="summary">
+                  <b>Tyres</b>
+                  <div>Compound: Soft → Medium</div>
+                  <div>Wear: 67% → 0%</div>
+                </div>
+                <div class="summary">
+                  <b>Fuel</b>
+                  <div>Added: +20L</div>
+                  <div>Total: 48L</div>
+                </div>
+              </div>
+              <p class="muted">Uncheck <b>Pit Stop</b> to return to race.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: HUD & Splits -->
+    <section class="card" aria-labelledby="hud-h">
+      <h2 id="hud-h">Driver HUD</h2>
+      <div class="content hud">
+        <!-- Speedometer (core: transform rotation + keyframes) -->
+        <div class="speedo" role="img" aria-label="Circular speedometer with moving needle">
+          <div class="flag" aria-hidden="true"></div>
+          <div class="face"></div>
+          <div class="ticks" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <div class="needle" aria-hidden="true"></div>
+          <div class="readout" aria-hidden="true">SPEED · CSS</div>
+        </div>
+
+        <!-- Splits / Leaderboard (stretch: slide-in) -->
+        <aside class="splits" aria-label="Lap split times">
+          <table>
+            <thead>
+              <tr><th>Lap</th><th>Sector 1</th><th>Sector 2</th><th>Sector 3</th><th>Total</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>10</td><td>31.284</td><td>28.771</td><td>33.011</td><td><b>1:33.066</b></td></tr>
+              <tr><td>11</td><td>31.102</td><td>28.955</td><td>33.201</td><td>1:33.258</td></tr>
+              <tr><td>12</td><td>31.500</td><td>29.210</td><td>33.180</td><td>1:33.890</td></tr>
+              <tr><td>13</td><td>31.089</td><td>28.660</td><td>33.099</td><td class="pb">1:32.848</td></tr>
+              <tr><td>14</td><td>31.410</td><td>29.050</td><td>33.330</td><td>1:33.790</td></tr>
+            </tbody>
+          </table>
+        </aside>
+      </div>
+    </section>
+
+    <!-- INTRO / SUMMARY (explicitly meeting the Intro Page requirement) -->
+    <section class="card" aria-labelledby="intro-h" style="grid-column: 1 / -1">
+      <h2 id="intro-h">Project Summary (Intro Page)</h2>
+      <div class="content intro-grid">
+        <section class="intro-meta" aria-labelledby="meta-h">
+          <h3 id="meta-h" class="h3">Metadata</h3>
+          <dl class="meta">
+            <div><dt>Leader</dt><dd>Vignesh Ajith Nair</dd></div>
+            <div><dt>Project Title</dt><dd>Racing HUD + Lap Replay (CSS-only)</dd></div>
+            <div><dt>Description</dt><dd>Single-page racing interface demonstrating pure CSS motion: car path, flags, pit, splits.</dd></div>
+            <div><dt>Team &amp; Roles</dt><dd>Vignesh Ajith Nair — Architect · Animations · Design</dd></div>
+          </dl>
+        </section>
+
+        <section class="intro-lists" aria-labelledby="features-h">
+          <h3 id="features-h" class="h3">Features Implemented</h3>
+          <div class="summary">
+            <b>Core (Topic: Racing HUD + Lap Replay)</b>
+            <ul class="bullets">
+              <li>Car path animation using <code>@keyframes</code> + <code>transform</code></li>
+              <li>Speedometer needle rotation with easing</li>
+              <li>Flag states (green/yellow/red) alter speed &amp; visuals</li>
+            </ul>
+          </div>
+          <div class="summary">
+            <b>Stretch (2+)</b>
+            <ul class="bullets">
+              <li>Weather overlay — CSS rain effect</li>
+              <li>Pit stop sequence — panels slide in/out &amp; pause</li>
+              <li>Split times panel — slide-in leaderboard</li>
+              <li>Accessibility: <code>@media (prefers-reduced-motion)</code></li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="kanban-summary card-lite" aria-labelledby="kanban-h">
+          <h3 id="kanban-h" class="h3">Kanban Summary</h3>
+          <ul class="bullets">
+            <li>Board: Backlog → In Progress → Review → Done; WIP limit 2.</li>
+            <li>Daily stand-ups; blockers logged (e.g., timing conflicts, track easing).</li>
+            <li>Benefits: faster feedback on motion timings; clearer ownership; fewer merge conflicts.</li>
+          </ul>
+        </section>
+
+        <section class="howto card-lite" aria-labelledby="howto-h">
+          <h3 id="howto-h" class="h3">How to Demo (10–15 min)</h3>
+          <ol class="bullets">
+            <li>Explain Intro/requirements; show Core vs Stretch on this page.</li>
+            <li>Switch flags (Green/Yellow/Red) and describe effects.</li>
+            <li>Toggle Rain; then Pit to show pause + panels.</li>
+            <li>Open Splits; narrate lap/sector times.</li>
+            <li>Call out reduced-motion support for accessibility.</li>
+          </ol>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Built with semantic HTML + modern CSS (Grid, custom properties, keyframes). No JavaScript.
+  </footer>
+</body>
+</html>
